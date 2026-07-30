@@ -1,0 +1,144 @@
+# Deploy WordPress theme and/or MGW Social plugin to Lightsail.
+# Theme and Social are independent jobs so a Social-only push never wipes the theme.
+
+name: Deploy WordPress to Lightsail
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wordpress-package/modulargunworks/**'
+      - 'wordpress-package/mgw-social/**'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to deploy'
+        required: true
+        default: 'social'
+        type: choice
+        options:
+          - social
+          - theme
+          - both
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      theme: ${{ steps.filter.outputs.theme }}
+      social: ${{ steps.filter.outputs.social }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            theme:
+              - 'wordpress-package/modulargunworks/**'
+            social:
+              - 'wordpress-package/mgw-social/**'
+
+  deploy-theme:
+    needs: changes
+    if: |
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.target == 'theme' || github.event.inputs.target == 'both')) ||
+      (github.event_name == 'push' && needs.changes.outputs.theme == 'true')
+    runs-on: ubuntu-latest
+    env:
+      LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+      LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.LIGHTSAIL_SSH_KEY }}" > ~/.ssh/deploy.pem
+          chmod 600 ~/.ssh/deploy.pem
+
+      - name: Guard — May 21 true-north theme completeness
+        run: |
+          THEME=wordpress-package/modulargunworks
+          for f in \
+            functions.php header.php footer.php style.css \
+            page-about.php page-brands.php page-contact.php \
+            inc/store-info.php \
+            woocommerce/archive-product.php \
+            assets/css/woocommerce.css
+          do
+            test -f "$THEME/$f" || { echo "Missing $f"; exit 1; }
+          done
+          PHP_COUNT=$(find "$THEME" -name '*.php' | wc -l)
+          echo "PHP_COUNT=$PHP_COUNT"
+          test "$PHP_COUNT" -ge 25
+
+      - name: Deploy theme (atomic swap + correct perms)
+        run: |
+          THEME=wordpress-package/modulargunworks
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST} \
+            "rm -rf /tmp/modulargunworks && mkdir -p /tmp/modulargunworks"
+          scp -r -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            "$THEME"/. \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}:/tmp/modulargunworks/
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST} \
+            'set -e
+             STAGE=/tmp/modulargunworks
+             LIVE=/opt/bitnami/wordpress/wp-content/themes/modulargunworks
+             BAK=/home/bitnami/mgw-theme-ci-bak-$(date +%Y%m%d-%H%M%S)
+             test -f $STAGE/style.css
+             test -f $STAGE/page-about.php
+             test -f $STAGE/woocommerce/archive-product.php
+             test "$(find $STAGE -name "*.php" | wc -l)" -ge 25
+             sudo mv "$LIVE" "$BAK"
+             sudo mv "$STAGE" "$LIVE"
+             sudo chown -R bitnami:daemon "$LIVE"
+             sudo find "$LIVE" -type d -exec chmod 755 {} \;
+             sudo find "$LIVE" -type f -exec chmod 644 {} \;
+             sudo -u daemon test -r "$LIVE/style.css"
+             echo THEME_OK'
+
+  deploy-social:
+    needs: changes
+    if: |
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.target == 'social' || github.event.inputs.target == 'both')) ||
+      (github.event_name == 'push' && needs.changes.outputs.social == 'true')
+    runs-on: ubuntu-latest
+    env:
+      LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+      LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.LIGHTSAIL_SSH_KEY }}" > ~/.ssh/deploy.pem
+          chmod 600 ~/.ssh/deploy.pem
+
+      - name: Deploy MGW Social only (theme untouched)
+        run: |
+          PLUGIN=wordpress-package/mgw-social
+          test -f "$PLUGIN/mgw-social.php"
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST} \
+            "rm -rf /tmp/mgw-social && mkdir -p /tmp/mgw-social"
+          scp -r -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            "$PLUGIN"/. \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}:/tmp/mgw-social/
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy.pem \
+            ${LIGHTSAIL_USER}@${LIGHTSAIL_HOST} \
+            'set -e
+             STAGE=/tmp/mgw-social
+             LIVE=/opt/bitnami/wordpress/wp-content/plugins/mgw-social
+             test -f $STAGE/mgw-social.php
+             # Never touch themes/
+             test -d /opt/bitnami/wordpress/wp-content/themes/modulargunworks
+             if [ -d "$LIVE" ]; then sudo rm -rf "$LIVE"; fi
+             sudo mv "$STAGE" "$LIVE"
+             sudo chown -R bitnami:daemon "$LIVE"
+             sudo find "$LIVE" -type d -exec chmod 755 {} \;
+             sudo find "$LIVE" -type f -exec chmod 644 {} \;
+             test -f /opt/bitnami/wordpress/wp-content/themes/modulargunworks/style.css
+             echo SOCIAL_OK theme_still_present=yes'

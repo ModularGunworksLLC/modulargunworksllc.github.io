@@ -8,6 +8,8 @@
     "admin": "node scripts/admin-api.js",
     "sync": "node scripts/sync-products.js",
     "sync:schedule": "node scripts/sync-products.js --schedule",
+    "sync:csv": "node scripts/fetch-product-feed-csv.js",
+    "woo:csv": "node scripts/json-to-woocommerce-csv.js",
     "dev": "start cmd /k node serve.js && start cmd /k node scripts/admin-api.js"
   },
   "keywords": [

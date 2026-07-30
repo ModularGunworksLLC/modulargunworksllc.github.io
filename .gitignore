@@ -8,3 +8,8 @@ data/orders.json
 
 # Local admin tooling (not part of main/live site)
 admin/
+
+# Local safety backups of live Lightsail theme
+_live-backups/
+.cursor/
+

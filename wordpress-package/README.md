@@ -10,6 +10,8 @@ Includes theme, assets, product data, and deployment instructions.
 | Folder/File | Purpose |
 |-------------|---------|
 | `modulargunworks/` | Custom WordPress theme (Modular Gunworks design) |
+| `mgw-social/` | Custom social plugin — Lipsey consumer promos + AI ads → Facebook/Instagram |
+| `mgw-social/SETUP.md` | Meta + AI key setup and weekly approval workflow |
 | `product-data/` | JSON product files for WooCommerce import |
 | `CURSOR-LIGHTSAIL-SETUP.md` | **How to use Cursor AI with your Lightsail WordPress** |
 

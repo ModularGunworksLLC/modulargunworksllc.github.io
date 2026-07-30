@@ -49,27 +49,67 @@ Replace:
 
 ---
 
-## Option 2: Local Clone + Deploy (Work Locally, Push to Server)
+## Option 2: Git Push → Auto-Deploy (Recommended)
 
-### Step 1: Clone this package locally
+Push to GitHub and the theme deploys automatically to Lightsail.
+
+### One-time setup: Add GitHub secrets
+
+1. GitHub repo → **Settings** → **Secrets and variables** → **Actions**
+2. Add these **Repository secrets**:
+
+| Secret Name         | Value |
+|---------------------|-------|
+| `LIGHTSAIL_SSH_KEY` | Entire contents of your `.pem` file (LightsailDefaultKey-us-east-2.pem). Paste as-is, including `-----BEGIN...` and `-----END...` lines. |
+| `LIGHTSAIL_HOST`    | Your static IP, e.g. `3.22.205.235` |
+| `LIGHTSAIL_USER`    | `bitnami` |
+
+### Workflow
+
+1. Edit theme files locally in `wordpress-package/modulargunworks/`
+2. Commit and push to `main`:
+   ```bash
+   git add wordpress-package/modulargunworks/
+   git commit -m "Update header styles"
+   git push origin main
+   ```
+3. GitHub Actions runs automatically and deploys the theme to Lightsail.
+4. View runs: **Actions** tab → **Deploy WordPress Theme to Lightsail**.
+
+### Manual deploy
+
+You can also trigger a deploy from the **Actions** tab → **Deploy WordPress Theme to Lightsail** → **Run workflow**.
+
+---
+
+## Option 3: Local Clone + Manual Deploy
+
+### Step 1: Clone the repo locally
 
 ```bash
 cd C:\Users\micha
-git clone https://github.com/YOUR_USERNAME/modulargunworks-wordpress.git
-cd modulargunworks-wordpress
+git clone https://github.com/modulargunworksllc/modulargunworksllc.github.io.git
+cd modulargunworksllc.github.io
 ```
 
-### Step 2: Open in Cursor
+### Step 2: Edit locally
 
-Open the folder `modulargunworks-wordpress` in Cursor.
+Edit theme files in `wordpress-package/modulargunworks/` (PHP, CSS, JS). Use Cursor AI as usual.
 
-### Step 3: Edit locally
+### Step 3: Deploy to Lightsail
 
-Edit theme files (PHP, CSS, JS). Use Cursor AI as usual.
+**A. Git push** (if Option 2 secrets are set up)
 
-### Step 4: Deploy to Lightsail
+Just `git push` — the workflow deploys automatically.
 
-**A. SFTP (FileZilla, WinSCP)**
+**B. PowerShell deploy script**
+
+```powershell
+cd wordpress-package
+.\deploy-to-lightsail.ps1
+```
+
+**C. SFTP (FileZilla, WinSCP)**
 
 - Host: your Lightsail public IP  
 - Username: `bitnami` or `ec2-user`  
@@ -77,7 +117,7 @@ Edit theme files (PHP, CSS, JS). Use Cursor AI as usual.
 - Remote path: `/opt/bitnami/wordpress/wp-content/themes/modulargunworks/`  
 - Upload changed files
 
-**B. Git pull on the server**
+**D. Git pull on the server** (alternative to Option 2)
 
 1. On your computer: push changes to GitHub.
 2. SSH into Lightsail:
@@ -87,7 +127,7 @@ Edit theme files (PHP, CSS, JS). Use Cursor AI as usual.
    sudo chown -R bitnami:daemon .
    ```
 
-**C. rsync (if you have rsync on Windows)**
+**E. rsync** (if you have rsync on Windows)
 
 ```bash
 rsync -avz -e "ssh -i C:\Users\micha\.ssh\lightsail-key.pem" ./theme/ bitnami@YOUR_IP:/opt/bitnami/wordpress/wp-content/themes/modulargunworks/
