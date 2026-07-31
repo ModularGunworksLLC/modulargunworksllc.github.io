@@ -27,4 +27,4 @@ Use `git checkout archive/github-pages-static` to browse the old default-branch 
 
 ## GitHub Pages
 
-If you still use GitHub Pages on this repository, set the **publishing source** to the **`/docs` folder** on `main` (see [`docs/README.md`](../../docs/README.md)). Do **not** publish from repository root, or `legacy/` files could be served unintentionally depending on your Pages configuration.
+GitHub Pages on this repository must only **redirect** to WordPress (root [`index.html`](../../index.html) or [`docs/`](../../docs/)). Never publish `legacy/github-pages-static/` as a second storefront, and keep `modulargunworks.com` DNS on Lightsail.

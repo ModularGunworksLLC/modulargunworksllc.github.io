@@ -1259,6 +1259,18 @@ body.single-product .mgw-single-product-gallery img.wp-post-image {
   margin-top: 0.5rem;
 }
 
+.mgw-nfa-notice-product,
+.mgw-nfa-notice-category {
+  background: #f3f6fb;
+  border-color: #1a2c4b;
+  border-left-color: #1a2c4b;
+}
+
+.mgw-nfa-notice-product i,
+.mgw-nfa-notice-category i {
+  color: #1a2c4b;
+}
+
 /* FFL badge on product cards */
 .mgw-ffl-badge {
   display: inline-block;

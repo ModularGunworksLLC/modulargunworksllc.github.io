@@ -1,6 +1,6 @@
 # Lightsail vs `wordpress-package` inventory (2026-04-08)
 
-Generated on the Modular Gun Works Lightsail host. **Authoritative theme/plugins**: `/bitnami/wordpress/wp-content/themes/modulargunworks` and `wp-content/plugins/mgw-*`.
+Generated on the Modular Gun Works Lightsail host. **Authoritative theme/plugins**: `/opt/bitnami/wordpress/wp-content/themes/modulargunworks` and `wp-content/plugins/mgw-*` (see [`PATHS.md`](PATHS.md)).
 
 ## Theme diff summary (`diff -rq`)
 

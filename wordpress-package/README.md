@@ -1,7 +1,8 @@
 # Modular Gunworks – WordPress Package for Lightsail
 
-Package for migrating modulargunworksllc.github.io to AWS Lightsail WordPress.  
-Includes theme, assets, product data, and deployment instructions.
+Theme, MGW plugins, and deploy scripts for the **live WordPress** shop on Lightsail ([modulargunworks.com](https://www.modulargunworks.com)).
+
+**Start here for locations:** [`PATHS.md`](PATHS.md) — WordPress paths vs archived static GitHub Pages files.
 
 ---
 
@@ -10,8 +11,10 @@ Includes theme, assets, product data, and deployment instructions.
 | Folder/File | Purpose |
 |-------------|---------|
 | `modulargunworks/` | Custom WordPress theme (Modular Gunworks design) |
-| `product-data/` | JSON product files for WooCommerce import |
-| `CURSOR-LIGHTSAIL-SETUP.md` | **How to use Cursor AI with your Lightsail WordPress** |
+| `plugins/` / `mu-plugins/` | Custom `mgw-*` plugins |
+| `PATHS.md` | Canonical server ↔ repo path map |
+| `DEPLOY-FROM-GIT.md` / `SYNC-LIVE-TO-GITHUB.md` | Deploy and back-port checklists |
+| `CURSOR-LIGHTSAIL-SETUP.md` | How to use Cursor with Lightsail WordPress |
 
 ---
 
@@ -71,7 +74,7 @@ If using Bitnami:
 
 ```bash
 # SSH into Lightsail, then:
-cd /var/www/html/wp-content/themes/   # or /opt/bitnami/wordpress/wp-content/themes/ on Bitnami
+cd /opt/bitnami/wordpress/wp-content/themes/   # see PATHS.md
 sudo git clone https://github.com/YOUR_USERNAME/modulargunworks-wordpress.git temp
 sudo mv temp/modulargunworks ./
 sudo chown -R www-data:www-data modulargunworks   # Use bitnami:daemon on Bitnami
