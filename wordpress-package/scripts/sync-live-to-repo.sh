@@ -30,9 +30,11 @@ echo "==> Theme: live -> wordpress-package/modulargunworks"
 copy_tree "$WP_CONTENT/themes/modulargunworks" "$PKG/modulargunworks"
 
 echo "==> MGW plugins"
-for d in mgw-chattanooga-sync mgw-crypto-polyfill mgw-populate-filter-attributes mgw-sales-tax mgw-image-count; do
+for d in mgw-chattanooga-sync mgw-crypto-polyfill mgw-force-cart-checkout mgw-populate-filter-attributes mgw-sales-tax mgw-image-count; do
   if [[ -d "$WP_CONTENT/plugins/$d" ]]; then
     copy_tree "$WP_CONTENT/plugins/$d" "$PKG/plugins/$d"
+  else
+    echo "    (skip missing) $d"
   fi
 done
 

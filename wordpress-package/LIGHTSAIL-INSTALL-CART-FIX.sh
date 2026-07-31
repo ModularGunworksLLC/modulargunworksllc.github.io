@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run in SSH on Lightsail. Installs MGW Force Cart plugin so cart/checkout always display.
 
+# Canonical WP root — see PATHS.md
 WP="/opt/bitnami/wordpress"
 PLUGINS="$WP/wp-content/plugins"
 PKG="/home/bitnami/modulargunworksllc.github.io/wordpress-package"

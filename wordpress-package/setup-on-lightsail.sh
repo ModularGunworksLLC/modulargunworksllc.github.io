@@ -2,6 +2,7 @@
 # Run this script from SSH on your Lightsail/Bitnami instance
 # Usage: bash setup-on-lightsail.sh
 
+# Canonical WP root — see PATHS.md (/bitnami/wordpress is usually a symlink to this).
 WP="/opt/bitnami/wordpress"
 PLUGINS="$WP/wp-content/plugins"
 

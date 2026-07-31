@@ -1,4 +1,4 @@
-# Sync production (Lightsail) → GitHub
+# Sync production (Lightsail WordPress) → GitHub
 
 When **modulargunworks.com** has the correct code and GitHub is behind:
 
@@ -11,7 +11,9 @@ git commit -m "Sync production Lightsail theme, MGW plugins, and mu-plugins"
 git push origin main
 ```
 
-**Source paths on Bitnami (typical):**
+Canonical map: [`PATHS.md`](PATHS.md).
+
+**Source paths on Bitnami:**
 
 | Production | Repo |
 |------------|------|
@@ -19,6 +21,6 @@ git push origin main
 | `/opt/bitnami/wordpress/wp-content/plugins/mgw-*` | `wordpress-package/plugins/mgw-*` |
 | `/opt/bitnami/wordpress/wp-content/mu-plugins/mgw-*.php` | `wordpress-package/mu-plugins/` |
 
-**Not synced:** WordPress core, uploads, third-party plugins, secrets.
+**Not synced:** WordPress core, uploads, third-party plugins, secrets, or anything under `legacy/github-pages-static/`.
 
 **Deploy direction (Git → live):** see [DEPLOY-FROM-GIT.md](./DEPLOY-FROM-GIT.md).

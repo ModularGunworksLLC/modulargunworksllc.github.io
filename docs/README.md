@@ -1,17 +1,21 @@
-# GitHub Pages (`/docs`)
+# GitHub Pages stub (`/docs`)
 
-This folder is the intended **GitHub Pages** publishing source for **`modulargunworksllc.github.io`** when you want a tiny stub at the GitHub hostname.
+This folder is **only** a redirect to the live WordPress store. It is not the shop and must not contain a static product site.
+
+The same redirect also exists at the repo root [`../index.html`](../index.html) so a Pages source of **`/`** or **`/docs`** both send visitors to WordPress.
 
 ## Configure on GitHub
 
 1. Repo **Settings → Pages**
 2. **Build and deployment → Source:** Deploy from a branch
-3. Branch: **`main`** / folder: **`/docs`**
+3. Branch: **`main`** / folder: **`/docs`** (preferred) or **`/`** (root `index.html`)
 
 ## Contents
 
-- **`index.html`** — Redirects visitors to the live WordPress store.
+- **`index.html`** — Redirects to [https://www.modulargunworks.com](https://www.modulargunworks.com)
 
 ## Custom domain
 
-The live site uses **www.modulargunworks.com** on Lightsail. The old [`CNAME`](../legacy/github-pages-static/CNAME) file is archived under `legacy/github-pages-static/`. If you use a custom domain on GitHub Pages again, add a new `CNAME` file **in this `docs/` folder** only if DNS should point at GitHub; otherwise leave DNS pointing at WordPress.
+DNS for **modulargunworks.com** / **www** must point at **Lightsail WordPress**, not GitHub Pages. The old [`CNAME`](../legacy/github-pages-static/CNAME) under the archived static site is historical only.
+
+See [`../wordpress-package/PATHS.md`](../wordpress-package/PATHS.md).
