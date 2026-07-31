@@ -482,7 +482,10 @@ footer {
     font-size: 0.8rem;
   }
 
+  /* Mobile: let the tall header scroll away so search/shop results stay usable.
+     Desktop keeps position: sticky from the base #site-header rule. */
   #site-header {
+    position: static;
     max-height: none;
     overflow: visible;
     background-attachment: scroll;
