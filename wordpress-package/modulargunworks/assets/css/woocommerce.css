@@ -33,8 +33,8 @@
 
 .mgw-shop-main {
   display: flex;
-  /* DOM order is content then sidebar; reverse row so filters sit on the left (products on the right) */
-  flex-direction: row-reverse;
+  /* DOM order is sidebar then products; row keeps filters on the left */
+  flex-direction: row;
   align-items: flex-start;
   gap: 2rem;
   margin: 0;
@@ -430,6 +430,56 @@
   border-top: 1px solid #e0e0e0;
 }
 
+/* Department filter rail — popular caliber shortcuts (ammo aisle) */
+.mgw-caliber-chips {
+  padding: 0.75rem 1.2rem;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.mgw-caliber-chips-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #555;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.mgw-caliber-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mgw-caliber-chip {
+  display: inline-block;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  color: #333;
+  text-decoration: none;
+  background: #fff;
+}
+
+.mgw-caliber-chip:hover,
+.mgw-caliber-chip.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.mgw-dept-filters .filter-option {
+  display: block;
+  text-decoration: none;
+  color: #333;
+}
+
+.mgw-dept-filters .filter-option.current {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
 .mgw-shop-content {
   flex: 1;
   min-width: 0;
@@ -526,6 +576,12 @@
   list-style: none;
   margin: 0 0 2rem 0 !important;
   padding: 0 !important;
+}
+
+.woocommerce ul.products::before,
+.woocommerce ul.products::after {
+  content: none;
+  display: none;
 }
 
 /* Hide subcategory items - we use filter sidebar for categories */
@@ -1259,6 +1315,18 @@ body.single-product .mgw-single-product-gallery img.wp-post-image {
   margin-top: 0.5rem;
 }
 
+.mgw-nfa-notice-product,
+.mgw-nfa-notice-category {
+  background: #f3f6fb;
+  border-color: #1a2c4b;
+  border-left-color: #1a2c4b;
+}
+
+.mgw-nfa-notice-product i,
+.mgw-nfa-notice-category i {
+  color: #1a2c4b;
+}
+
 /* FFL badge on product cards */
 .mgw-ffl-badge {
   display: inline-block;
@@ -1421,4 +1489,98 @@ body.single-product .mgw-single-product-gallery img.wp-post-image {
   font-size: 0.9rem !important;
   line-height: 1.45 !important;
   font-weight: 500;
+}
+
+
+/* ===== MGW CHECKOUT PAGE LAYOUT ===== */
+.mgw-checkout-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* Slim chrome on invoice / order-pay links: keep brand, hide shop chrome */
+body.woocommerce-order-pay .header-middle-row,
+body.woocommerce-order-pay .category-nav,
+body.woocommerce-order-pay .promo-bar {
+  display: none !important;
+}
+
+body.woocommerce-order-pay #site-header {
+  position: relative;
+  max-height: none;
+  padding: 0.75rem 0 0.5rem;
+}
+
+body.woocommerce-order-pay .header-top-row {
+  padding: 0.5rem 1rem;
+}
+
+/* Stack half-width Woo form rows on phones (billing + card expiry/CVC) */
+@media (max-width: 768px) {
+  .mgw-checkout-page {
+    padding: 1rem 0.85rem 2rem;
+  }
+
+  .woocommerce .form-row-first,
+  .woocommerce .form-row-last,
+  .woocommerce-page .form-row-first,
+  .woocommerce-page .form-row-last {
+    float: none !important;
+    width: 100% !important;
+    margin-right: 0 !important;
+  }
+
+  .woocommerce-checkout .woocommerce .button,
+  .woocommerce-order-pay .woocommerce .button,
+  .woocommerce-order-pay #place_order {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    min-height: 48px !important;
+  }
+
+  .woocommerce-checkout input.input-text,
+  .woocommerce-checkout select,
+  .woocommerce-checkout textarea,
+  .woocommerce-order-pay input.input-text,
+  .woocommerce-order-pay select,
+  .woocommerce-order-pay textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Phase 2 & 3: cart coupon field & PDP specs polish */
+.woocommerce-cart table.cart td.actions .coupon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.woocommerce-cart table.cart td.actions .coupon .input-text {
+  min-width: 180px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cfcfcf;
+  border-radius: 6px;
+  box-sizing: border-box;
+  font-size: 16px;
+}
+.woocommerce-cart table.cart td.actions .coupon button.button {
+  padding: 0.6rem 1.1rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.woocommerce div.product .woocommerce-tabs .panel {
+  line-height: 1.65;
+  color: #2b2b2b;
+}
+.woocommerce table.shop_attributes th {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  background: #f7f8f9;
+  width: 34%;
+}
+.woocommerce table.shop_attributes td {
+  padding: 0.55rem 0.75rem;
 }

@@ -65,7 +65,20 @@ function mgw_ffl_cart_shipping_class_slugs() {
  * @param string[] $slugs
  */
 function mgw_ffl_has_firearms_group( array $slugs ) {
-	return (bool) array_intersect( $slugs, array( 'firearms', 'handguns', 'rifle' ) );
+	if ( (bool) array_intersect( $slugs, array( 'firearms', 'handguns', 'rifle' ) ) ) {
+		return true;
+	}
+	// NFA items (suppressors/SBRs) may only carry meta when shipping class assignment lagged.
+	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		return false;
+	}
+	foreach ( WC()->cart->get_cart() as $item ) {
+		$pid = ! empty( $item['product_id'] ) ? (int) $item['product_id'] : 0;
+		if ( $pid > 0 && get_post_meta( $pid, '_mgw_nfa_item', true ) === '1' ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**

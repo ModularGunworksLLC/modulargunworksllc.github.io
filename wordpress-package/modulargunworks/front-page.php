@@ -3,7 +3,7 @@
 <main>
   <section class="hero-section">
     <h1>Huntsville FFL Gun Shop · Transfers · Local pickup</h1>
-    <p>Modular Gunworks is a veteran-owned licensed FFL serving North Alabama—professional transfers, gunsmithing, and a deep online catalog shipped fast from right here.</p>
+    <p>Modular Gunworks is a veteran-owned licensed FFL serving North Alabama. Professional transfers, gunsmithing, and a deep online catalog shipped fast from right here.</p>
     <p class="hero-local-meta"><a href="tel:+12563843852">(256) 384-3852</a> · Huntsville · M-F 9–6 · Sat 10–4 CT</p>
     <div class="hero-cta-buttons">
       <?php
@@ -16,6 +16,7 @@
       <a href="<?php echo esc_url(home_url('/ffl-transfers')); ?>" class="hero-cta-btn primary"><?php esc_html_e('FFL transfers', 'modulargunworks'); ?></a>
       <a href="<?php echo esc_url(home_url('/services')); ?>" class="hero-cta-btn secondary"><?php esc_html_e('Services & gunsmithing', 'modulargunworks'); ?></a>
       <a href="<?php echo esc_url($shop_url); ?>" class="hero-cta-btn secondary"><?php esc_html_e('Shop online catalog', 'modulargunworks'); ?></a>
+      <a href="https://desk.modulargunworks.com/trade-in" class="hero-cta-btn secondary"><?php esc_html_e('Sell us your firearm', 'modulargunworks'); ?></a>
     </div>
   </section>
 
@@ -28,6 +29,7 @@
           ['slug' => 'ammunition', 'name' => 'Ammunition', 'count' => 'Large selection', 'img' => 'ammunition.jpg'],
           ['slug' => 'magazines', 'name' => 'Magazines', 'count' => 'Pistol · rifle · more', 'img' => 'magazines.jpg'],
           ['slug' => 'firearms', 'name' => 'Firearms', 'count' => 'Handguns, rifles & shotguns', 'img' => 'gear.jpg'],
+          ['slug' => 'suppressors', 'name' => 'Suppressors', 'count' => 'Order on this site · FFL transfer', 'img' => 'gear.jpg'],
           ['slug' => 'gun-parts', 'name' => 'Gun Parts', 'count' => 'Repair & upgrades', 'img' => 'gun-parts.jpg'],
           ['slug' => 'gear', 'name' => 'Tactical Gear', 'count' => 'Range & duty', 'img' => 'gear.jpg'],
           ['slug' => 'optics', 'name' => 'Optics & Sights', 'count' => 'Red dots · scopes', 'img' => 'optics.jpg'],
@@ -37,9 +39,12 @@
         ];
         $shop_url_inner = function_exists('wc_get_page_permalink') ? get_permalink(wc_get_page_id('shop')) : home_url('/shop');
         $brands_page = get_page_by_path('brands');
+        $nfa_page = get_page_by_path('nfa');
         foreach ($categories as $cat) :
           if ($cat['slug'] === 'brands') {
             $url = ($brands_page ? get_permalink($brands_page) : home_url('/brands/'));
+          } elseif (!empty($cat['page']) && $cat['slug'] === 'nfa') {
+            $url = ($nfa_page ? get_permalink($nfa_page) : home_url('/nfa/'));
           } else {
             $term = function_exists('get_term_by') && taxonomy_exists('product_cat') ? get_term_by('slug', $cat['slug'], 'product_cat') : null;
             $url = $term && !is_wp_error(get_term_link($term)) ? get_term_link($term) : ($shop_url_inner . '?product_cat=' . $cat['slug']);
@@ -68,29 +73,29 @@
       <div class="why-shop-item">
         <i class="fas fa-medal"></i>
         <h3>Veteran-owned</h3>
-        <p>Integrity-first service—we treat transfers and local pickups with the same care as outbound orders.</p>
+        <p>Integrity-first service. We treat transfers and local pickups with the same care as outbound orders.</p>
       </div>
       <div class="why-shop-item">
         <i class="fas fa-store"></i>
         <h3>Licensed FFL + services</h3>
-        <p>Transfers at our Huntsville desk, gunsmithing, and help navigating compliant shipping—all in one place.</p>
+        <p>Transfers at our Huntsville desk, gunsmithing, and help navigating compliant shipping, all in one place.</p>
       </div>
       <div class="why-shop-item">
         <i class="fas fa-truck"></i>
         <h3>Deep catalog · fast fulfillment</h3>
-        <p>Same-day or next-business-day processing whenever possible—we ship compliant orders nationwide.</p>
+        <p>Same-day or next-business-day processing whenever possible. We ship compliant orders nationwide.</p>
       </div>
       <div class="why-shop-item">
         <i class="fas fa-check-circle"></i>
         <h3>Trusted brands</h3>
-        <p>Major manufacturers alongside hard-to-find parts—curated alongside our local counter service.</p>
+        <p>Major manufacturers alongside hard-to-find parts, curated with our local counter service.</p>
       </div>
     </div>
   </section>
 
   <section class="about-section">
     <h2>About Modular Gunworks</h2>
-    <p>Huntsville Alabama’s Modular Gunworks is a veteran-owned gun shop and FFL—we welcome online buyers needing a receiving dealer, Alabama residents picking up transfers, and customers who shop our full ecommerce catalog.</p>
+    <p>Huntsville Alabama’s Modular Gunworks is a veteran-owned gun shop and FFL. We welcome online buyers needing a receiving dealer, Alabama residents picking up transfers, and customers who shop our full ecommerce catalog.</p>
     <p>Fair pricing, honest timelines, and clear communication. Whether you need ammo shipped to your door, gear for the range, or a smooth FFL transfer, we are built to serve North Alabama first.</p>
     <a href="<?php echo esc_url(home_url('/about')); ?>" class="about-cta-link">Learn more about us →</a>
   </section>

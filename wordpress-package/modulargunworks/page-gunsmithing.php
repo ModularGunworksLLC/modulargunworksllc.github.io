@@ -8,7 +8,7 @@ get_header();
   <div class="page-hero">
     <div class="icon"><i class="fas fa-wrench"></i></div>
     <h1>Basic Firearm Services</h1>
-    <p>We offer basic firearm services at competitive prices—cleaning, inspection, optics mounting, and simple sight installation. We're working toward full gunsmith certification to expand our services.</p>
+    <p>We offer basic firearm services at competitive prices: cleaning, inspection, optics mounting, and simple sight installation. We're working toward full gunsmith certification to expand our services.</p>
     <p class="note">All work is performed at our Huntsville location. Call or email to schedule.</p>
     <span class="badge"><i class="fas fa-check-circle"></i> Available now</span>
   </div>

@@ -13,6 +13,15 @@ defined( 'ABSPATH' ) || exit;
 $mgw_theme_inc = trailingslashit( get_template_directory() ) . 'inc/store-info.php';
 if ( is_readable( $mgw_theme_inc ) ) {
 	require_once $mgw_theme_inc;
+$mgw_brand_logos = trailingslashit( get_template_directory() ) . 'inc/brand-logos.php';
+if ( file_exists( $mgw_brand_logos ) ) {
+	require_once $mgw_brand_logos;
+}
+}
+
+$mgw_dept_filters = trailingslashit( get_template_directory() ) . 'inc/class-mgw-department-filters.php';
+if ( is_readable( $mgw_dept_filters ) ) {
+	require_once $mgw_dept_filters;
 }
 
 /**
@@ -63,16 +72,19 @@ function modulargunworks_enqueue_assets() {
 	$theme_uri = get_template_directory_uri();
 
 	wp_enqueue_style( 'mgw-design-system', $theme_uri . '/assets/css/design-system.css', array(), '1.0.1' );
-	wp_enqueue_style( 'mgw-components', $theme_uri . '/assets/css/components.css', array( 'mgw-design-system' ), '1.0.0' );
-	wp_enqueue_style( 'mgw-layout', $theme_uri . '/assets/css/layout.css', array( 'mgw-components' ), '1.0.12' );
+	wp_enqueue_style( 'mgw-components', $theme_uri . '/assets/css/components.css', array( 'mgw-design-system' ), '1.0.1' );
+	wp_enqueue_style( 'mgw-layout', $theme_uri . '/assets/css/layout.css', array( 'mgw-components' ), '1.0.18' );
 	wp_enqueue_style( 'mgw-product-tiles', $theme_uri . '/assets/css/product-tiles.css', array( 'mgw-layout' ), '1.0.0' );
 
 	if ( is_front_page() ) {
-		wp_enqueue_style( 'mgw-front-page', $theme_uri . '/assets/css/front-page.css', array( 'mgw-layout' ), '1.0.5' );
+		wp_enqueue_style( 'mgw-front-page', $theme_uri . '/assets/css/front-page.css', array( 'mgw-layout' ), '1.0.7' );
 	}
 
 	if ( class_exists( 'WooCommerce' ) ) {
-		wp_enqueue_style( 'mgw-woocommerce', $theme_uri . '/assets/css/woocommerce.css', array( 'mgw-layout' ), '3.2.3' );
+		wp_enqueue_style( 'mgw-woocommerce', $theme_uri . '/assets/css/woocommerce.css', array( 'mgw-layout' ), '3.2.8' );
+		if ( class_exists( 'MGW_Department_Filters' ) && MGW_Department_Filters::should_render() ) {
+			wp_enqueue_script( 'mgw-shop-filters', $theme_uri . '/assets/js/shop-filters.js', array(), '1.0.0', true );
+		}
 	}
 
 	wp_enqueue_style(
@@ -307,6 +319,15 @@ function modulargunworks_is_wc_product_listing() {
 		return false;
 	}
 	return ( function_exists( 'is_shop' ) && is_shop() ) || ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() );
+}
+
+/**
+ * Archive layout with sidebar beside the product grid (see woocommerce/archive-product.php).
+ *
+ * @return bool
+ */
+function modulargunworks_needs_shop_sidebar_layout() {
+	return modulargunworks_is_wc_product_listing();
 }
 
 /**
@@ -635,6 +656,19 @@ function modulargunworks_add_cpr_sort_options( $options ) {
 	if ( ! is_array( $options ) ) {
 		return $options;
 	}
+	if ( ! is_admin() ) {
+		$is_ammo = function_exists( 'is_product_category' ) && is_product_category( 'ammunition' );
+		if ( ! $is_ammo && function_exists( 'is_product_category' ) && is_product_category() ) {
+			$term = get_queried_object();
+			$ammo = get_term_by( 'slug', 'ammunition', 'product_cat' );
+			if ( $term && $ammo && term_is_ancestor_of( (int) $ammo->term_id, (int) $term->term_id, 'product_cat' ) ) {
+				$is_ammo = true;
+			}
+		}
+		if ( ! $is_ammo ) {
+			return $options;
+		}
+	}
 	$options['price_per_round']      = __( 'Sort by price per round: low to high', 'modulargunworks' );
 	$options['price_per_round_desc'] = __( 'Sort by price per round: high to low', 'modulargunworks' );
 	return $options;
@@ -700,12 +734,28 @@ function modulargunworks_product_is_ffl_required( $product = null ) {
 		return false;
 	}
 
+	if ( modulargunworks_product_is_nfa( $product ) ) {
+		return true;
+	}
+
+	$ffl_slugs = array(
+		'firearms',
+		'guns',
+		'suppressors',
+		'short-barreled-rifles',
+		'short-barreled-shotguns',
+	);
+	foreach ( $ffl_slugs as $slug ) {
+		if ( function_exists( 'modulargunworks_product_in_cat_slug' ) && modulargunworks_product_in_cat_slug( $product, $slug ) ) {
+			return true;
+		}
+	}
+
 	$terms = get_the_terms( $product->get_id(), 'product_cat' );
 	if ( ! $terms || is_wp_error( $terms ) ) {
 		return false;
 	}
 
-	$ffl_slugs = array( 'firearms', 'guns' );
 	foreach ( $terms as $term ) {
 		if ( in_array( strtolower( $term->slug ), $ffl_slugs, true ) ) {
 			return true;
@@ -716,7 +766,160 @@ function modulargunworks_product_is_ffl_required( $product = null ) {
 }
 
 /**
- * Product-page FFL notice.
+ * Whether a product is in a product_cat slug (including ancestors).
+ *
+ * @param WC_Product|null $product Product.
+ * @param string          $slug    Category slug.
+ * @return bool
+ */
+function modulargunworks_product_in_cat_slug( $product, $slug ) {
+	if ( ! $product || ! is_a( $product, 'WC_Product' ) || ! $slug ) {
+		return false;
+	}
+	$ids = $product->get_category_ids();
+	if ( empty( $ids ) ) {
+		return false;
+	}
+	foreach ( $ids as $term_id ) {
+		$term = get_term( (int) $term_id, 'product_cat' );
+		if ( ! $term || is_wp_error( $term ) ) {
+			continue;
+		}
+		if ( $term->slug === $slug ) {
+			return true;
+		}
+		$ancestors = get_ancestors( (int) $term_id, 'product_cat' );
+		foreach ( $ancestors as $ancestor_id ) {
+			$ancestor = get_term( (int) $ancestor_id, 'product_cat' );
+			if ( $ancestor && ! is_wp_error( $ancestor ) && $ancestor->slug === $slug ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Zero-tax NFA firearm category slugs (silencers, SBRs, SBSs).
+ *
+ * @return string[]
+ */
+function modulargunworks_zero_tax_nfa_slugs() {
+	return array( 'suppressors', 'short-barreled-rifles', 'short-barreled-shotguns' );
+}
+
+/**
+ * Classify a product as suppressor, SBR, SBS, or empty.
+ *
+ * @param WC_Product|null $product Product.
+ * @return string
+ */
+function modulargunworks_zero_tax_nfa_type( $product = null ) {
+	if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
+		return '';
+	}
+	if ( modulargunworks_product_in_cat_slug( $product, 'suppressors' ) ) {
+		return 'suppressor';
+	}
+	if ( modulargunworks_product_in_cat_slug( $product, 'short-barreled-rifles' ) ) {
+		return 'sbr';
+	}
+	if ( modulargunworks_product_in_cat_slug( $product, 'short-barreled-shotguns' ) ) {
+		return 'sbs';
+	}
+	return '';
+}
+
+/**
+ * Human label for a zero-tax NFA type key.
+ *
+ * @param string $type Type key.
+ * @return string
+ */
+function modulargunworks_zero_tax_nfa_type_label( $type ) {
+	$labels = array(
+		'suppressor' => __( 'suppressors / silencers', 'modulargunworks' ),
+		'sbr'        => __( 'short-barreled rifles', 'modulargunworks' ),
+		'sbs'        => __( 'short-barreled shotguns', 'modulargunworks' ),
+	);
+	return isset( $labels[ $type ] ) ? $labels[ $type ] : $type;
+}
+
+/**
+ * States that ban civilian possession of each item type (USPS-style codes).
+ *
+ * @return array<string,string[]>
+ */
+function modulargunworks_nfa_ban_states() {
+	return array(
+		'suppressor' => array( 'CA', 'DE', 'HI', 'IL', 'MA', 'NJ', 'NY', 'RI', 'DC' ),
+		'sbr'        => array( 'CA', 'HI', 'IL', 'MA', 'NJ', 'NY', 'RI', 'DC' ),
+		'sbs'        => array( 'CA', 'HI', 'IL', 'MA', 'NJ', 'NY', 'RI', 'DC' ),
+	);
+}
+
+/**
+ * States whose statutes still condition possession on ATF registration / approval.
+ * A 4473-only transfer is not enough for website sales into these states.
+ *
+ * @return array<string,string[]>
+ */
+function modulargunworks_nfa_registration_required_states() {
+	$shared = array(
+		'AK', 'CO', 'CT', 'GA', 'MI', 'MS', 'MT', 'NV', 'NC', 'ND', 'OH', 'OR', 'PA', 'WA', 'WI',
+	);
+	return array(
+		'suppressor' => $shared,
+		'sbr'        => $shared,
+		'sbs'        => $shared,
+	);
+}
+
+/**
+ * Whether a state code is restricted for a given zero-tax NFA type.
+ *
+ * @param string $state State code.
+ * @param string $type  suppressor|sbr|sbs.
+ * @return string Empty, 'banned', or 'registration'.
+ */
+function modulargunworks_nfa_state_restriction( $state, $type ) {
+	$state = strtoupper( trim( (string) $state ) );
+	$type  = (string) $type;
+	if ( '' === $state || '' === $type ) {
+		return '';
+	}
+	$bans = modulargunworks_nfa_ban_states();
+	if ( ! empty( $bans[ $type ] ) && in_array( $state, $bans[ $type ], true ) ) {
+		return 'banned';
+	}
+	$reg = modulargunworks_nfa_registration_required_states();
+	if ( ! empty( $reg[ $type ] ) && in_array( $state, $reg[ $type ], true ) ) {
+		return 'registration';
+	}
+	return '';
+}
+
+/**
+ * NFA / Title II items flagged by catalog sync (_mgw_nfa_item).
+ *
+ * @param WC_Product|null $product Product.
+ * @return bool
+ */
+function modulargunworks_product_is_nfa( $product = null ) {
+	if ( ! $product ) {
+		global $product;
+	}
+	if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
+		return false;
+	}
+	if ( get_post_meta( $product->get_id(), '_mgw_nfa_item', true ) === '1' ) {
+		return true;
+	}
+	return '' !== modulargunworks_zero_tax_nfa_type( $product );
+}
+
+/**
+ * Product-page FFL / zero-tax NFA notice.
  */
 function modulargunworks_single_product_ffl_notice() {
 	global $product;
@@ -728,9 +931,64 @@ function modulargunworks_single_product_ffl_notice() {
 	if ( ! $ffl_url ) {
 		$ffl_url = home_url( '/firearm-transfer-guide/' );
 	}
+	$state_url = get_permalink( get_page_by_path( 'state-restrictions' ) );
+	if ( ! $state_url ) {
+		$state_url = home_url( '/state-restrictions/' );
+	}
+	$nfa_type = modulargunworks_zero_tax_nfa_type( $product );
+
+	if ( 'suppressor' === $nfa_type ) {
+		?>
+	<div class="mgw-ffl-notice mgw-ffl-notice-product mgw-nfa-notice-product">
+		<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+		<div>
+			<strong><?php esc_html_e( 'FFL Required: Silencer', 'modulargunworks' ); ?></strong>
+			<?php
+			printf(
+				wp_kses(
+					__(
+						'ATF is not requiring Form 4 approval for this item. Order here like other firearms: we ship only to a licensed FFL (or transfer at our Huntsville counter). You complete Form 4473 and a background check at transfer. Dealer sale age is 21+. We do not ship to states that ban silencers or still require federal registration. <a href="%1$s">Transfer guide</a> · <a href="%2$s">State restrictions</a>.',
+						'modulargunworks'
+					),
+					array( 'a' => array( 'href' => array() ) )
+				),
+				esc_url( $ffl_url ),
+				esc_url( $state_url )
+			);
+			?>
+		</div>
+	</div>
+		<?php
+		return;
+	}
+
+	if ( in_array( $nfa_type, array( 'sbr', 'sbs' ), true ) ) {
+		?>
+	<div class="mgw-ffl-notice mgw-ffl-notice-product mgw-nfa-notice-product">
+		<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+		<div>
+			<strong><?php esc_html_e( 'FFL Required: Short-barreled firearm', 'modulargunworks' ); ?></strong>
+			<?php
+			printf(
+				wp_kses(
+					__(
+						'ATF is not requiring Form 4 approval for this item. Order here like other firearms: we ship only to a licensed FFL (or transfer at our Huntsville counter). You complete Form 4473 and a background check at transfer. We do not ship to states that ban these items or still require federal registration. ATF is writing rules for dealer delivery; until then it has said it will not enforce the prior dealer-transfer statute. <a href="%1$s">Transfer guide</a> · <a href="%2$s">State restrictions</a>.',
+						'modulargunworks'
+					),
+					array( 'a' => array( 'href' => array() ) )
+				),
+				esc_url( $ffl_url ),
+				esc_url( $state_url )
+			);
+			?>
+		</div>
+	</div>
+		<?php
+		return;
+	}
 	?>
 	<div class="mgw-ffl-notice mgw-ffl-notice-product">
-		<i class="fas fa-exclamation-triangle"></i>
+		<i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
 		<div>
 			<strong><?php esc_html_e( 'FFL Required', 'modulargunworks' ); ?></strong>
 			<?php
@@ -758,6 +1016,38 @@ function modulargunworks_single_product_ffl_notice() {
 add_action( 'woocommerce_before_add_to_cart_form', 'modulargunworks_single_product_ffl_notice', 5 );
 
 /**
+ * Show UPC / part numbers on the product page (no distributor name).
+ */
+function modulargunworks_product_vendor_identifiers() {
+	global $product;
+	if ( ! $product || ! is_a( $product, 'WC_Product' ) ) {
+		return;
+	}
+	$pid  = $product->get_id();
+	$upc  = trim( (string) get_post_meta( $pid, '_mgw_upc', true ) );
+	$vsku = trim( (string) get_post_meta( $pid, '_mgw_fulfill_sku', true ) );
+	$mfr  = trim( (string) get_post_meta( $pid, '_mgw_mfr_item', true ) );
+	if ( '' === $upc && '' === $vsku && '' === $mfr ) {
+		return;
+	}
+	?>
+	<ul class="mgw-vendor-ids" style="list-style:none;margin:.75rem 0 1rem;padding:0;font-size:.92rem;color:#444;">
+		<?php if ( $upc ) : ?>
+		<li><strong><?php esc_html_e( 'UPC:', 'modulargunworks' ); ?></strong> <span class="mgw-copy-id"><?php echo esc_html( $upc ); ?></span></li>
+		<?php endif; ?>
+		<?php if ( $vsku ) : ?>
+		<li><strong><?php esc_html_e( 'Part #:', 'modulargunworks' ); ?></strong> <span class="mgw-copy-id"><?php echo esc_html( $vsku ); ?></span></li>
+		<?php endif; ?>
+		<?php if ( $mfr && $mfr !== $vsku ) : ?>
+		<li><strong><?php esc_html_e( 'Mfr item #:', 'modulargunworks' ); ?></strong> <span class="mgw-copy-id"><?php echo esc_html( $mfr ); ?></span></li>
+		<?php endif; ?>
+	</ul>
+	<?php
+}
+add_action( 'woocommerce_product_meta_start', 'modulargunworks_product_vendor_identifiers', 5 );
+
+
+/**
  * Checkout notice when cart contains firearms.
  */
 function modulargunworks_checkout_ffl_notice() {
@@ -765,31 +1055,184 @@ function modulargunworks_checkout_ffl_notice() {
 		return;
 	}
 	$has_firearms = false;
+	$has_zero_tax = false;
+	$has_suppressor = false;
 	foreach ( WC()->cart->get_cart() as $item ) {
-		if ( modulargunworks_product_is_ffl_required( $item['data'] ) ) {
+		$prod = isset( $item['data'] ) ? $item['data'] : null;
+		if ( modulargunworks_product_is_ffl_required( $prod ) ) {
 			$has_firearms = true;
-			break;
+		}
+		$type = modulargunworks_zero_tax_nfa_type( $prod );
+		if ( '' !== $type ) {
+			$has_zero_tax = true;
+		}
+		if ( 'suppressor' === $type ) {
+			$has_suppressor = true;
 		}
 	}
 	if ( ! $has_firearms ) {
 		return;
 	}
+
+	$state_url = get_permalink( get_page_by_path( 'state-restrictions' ) );
+	if ( ! $state_url ) {
+		$state_url = home_url( '/state-restrictions/' );
+	}
 	?>
 	<div class="mgw-checkout-ffl-notice">
-		<i class="fas fa-info-circle"></i>
+		<i class="fas fa-info-circle" aria-hidden="true"></i>
 		<p><?php
+		if ( $has_zero_tax ) {
+			printf(
+				wp_kses(
+					__(
+						'Your order includes silencers and/or short-barreled firearms. ATF is not requiring Form 4 for these items. Ship only to a licensed FFL (or pick up at our Huntsville counter). Complete Form 4473 and a background check at transfer.%1$s We refuse checkout when billing or shipping is in a banned or registration-required state. <a href="%2$s">State restrictions</a> · <a href="%3$s">Terms</a>.',
+						'modulargunworks'
+					),
+					array( 'a' => array( 'href' => array() ) )
+				),
+				$has_suppressor ? ' ' . esc_html__( 'Silencers require age 21+ at dealer transfer.', 'modulargunworks' ) : '',
+				esc_url( $state_url ),
+				esc_url( home_url( '/terms/#mgw-shipping-failed-transfers' ) )
+			);
+		} else {
 			printf(
 				wp_kses(
 					__( 'Your order contains firearms. The shipping address must be a licensed FFL dealer. We verify the FFL license before shipment. Review failed-transfer and restocking terms in our <a href="%s">Terms</a>.', 'modulargunworks' ),
-					array( 'a' => array( 'href' => array() ) ),
+					array( 'a' => array( 'href' => array() ) )
 				),
 				esc_url( home_url( '/terms/#mgw-shipping-failed-transfers' ) )
 			);
+		}
 		?></p>
 	</div>
 	<?php
 }
 add_action( 'woocommerce_before_checkout_form', 'modulargunworks_checkout_ffl_notice', 5 );
+
+/**
+ * Banner on suppressor / SBR / SBS category archives.
+ */
+function modulargunworks_nfa_category_archive_banner() {
+	if ( ! function_exists( 'is_product_category' ) || ! is_product_category() ) {
+		return;
+	}
+	$term = get_queried_object();
+	if ( ! $term || empty( $term->slug ) ) {
+		return;
+	}
+	if ( ! in_array( $term->slug, modulargunworks_zero_tax_nfa_slugs(), true ) ) {
+		return;
+	}
+	$state_url = get_permalink( get_page_by_path( 'state-restrictions' ) );
+	if ( ! $state_url ) {
+		$state_url = home_url( '/state-restrictions/' );
+	}
+	$ffl_url = get_permalink( get_page_by_path( 'firearm-transfer-guide' ) );
+	if ( ! $ffl_url ) {
+		$ffl_url = home_url( '/firearm-transfer-guide/' );
+	}
+	$title = __( 'Order on this site: FFL transfer', 'modulargunworks' );
+	$body  = __(
+		'ATF is not requiring Form 4 for these items. Checkout like other firearms: ship to an FFL, complete Form 4473 and a background check at transfer. State bans and registration statutes still apply.',
+		'modulargunworks'
+	);
+	if ( 'suppressors' === $term->slug ) {
+		$title = __( 'Suppressors: FFL transfer', 'modulargunworks' );
+		$body  = __(
+			'ATF is not requiring Form 4. Order here, ship to an FFL, complete Form 4473 (21+). We block banned and registration-required states at checkout.',
+			'modulargunworks'
+		);
+	}
+	?>
+	<div class="mgw-ffl-notice mgw-ffl-notice-category mgw-nfa-notice-category">
+		<i class="fas fa-shield-alt" aria-hidden="true"></i>
+		<div>
+			<strong><?php echo esc_html( $title ); ?></strong>
+			<?php
+			echo esc_html( $body );
+			echo ' ';
+			printf(
+				wp_kses(
+					__( '<a href="%1$s">Transfer guide</a> · <a href="%2$s">State restrictions</a>', 'modulargunworks' ),
+					array( 'a' => array( 'href' => array() ) )
+				),
+				esc_url( $ffl_url ),
+				esc_url( $state_url )
+			);
+			?>
+		</div>
+	</div>
+	<?php
+}
+add_action( 'woocommerce_archive_description', 'modulargunworks_nfa_category_archive_banner', 15 );
+
+/**
+ * Block checkout when billing or shipping state cannot receive a cart NFA item.
+ *
+ * @return void
+ */
+function modulargunworks_checkout_validate_nfa_states() {
+	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		return;
+	}
+	$billing  = isset( $_POST['billing_state'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	$shipping = isset( $_POST['shipping_state'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	if ( '' === $shipping && function_exists( 'WC' ) && WC()->customer ) {
+		$shipping = (string) WC()->customer->get_shipping_state();
+	}
+	if ( '' === $billing && function_exists( 'WC' ) && WC()->customer ) {
+		$billing = (string) WC()->customer->get_billing_state();
+	}
+	$states = array_unique( array_filter( array( strtoupper( $billing ), strtoupper( $shipping ) ) ) );
+	if ( empty( $states ) ) {
+		return;
+	}
+
+	$state_names = function_exists( 'WC' ) ? WC()->countries->get_states( 'US' ) : array();
+	$state_url   = home_url( '/state-restrictions/' );
+
+	foreach ( WC()->cart->get_cart() as $item ) {
+		$prod = isset( $item['data'] ) ? $item['data'] : null;
+		$type = modulargunworks_zero_tax_nfa_type( $prod );
+		if ( '' === $type ) {
+			continue;
+		}
+		$label = modulargunworks_zero_tax_nfa_type_label( $type );
+		foreach ( $states as $code ) {
+			$kind = modulargunworks_nfa_state_restriction( $code, $type );
+			if ( '' === $kind ) {
+				continue;
+			}
+			$name = ( is_array( $state_names ) && isset( $state_names[ $code ] ) ) ? $state_names[ $code ] : $code;
+			if ( 'banned' === $kind ) {
+				wc_add_notice(
+					sprintf(
+						/* translators: 1: item type, 2: state name, 3: state restrictions URL */
+						__( 'We cannot sell %1$s to %2$s. Civilian possession is prohibited there. See <a href="%3$s">state restrictions</a>.', 'modulargunworks' ),
+						$label,
+						$name,
+						esc_url( $state_url )
+					),
+					'error'
+				);
+			} else {
+				wc_add_notice(
+					sprintf(
+						/* translators: 1: item type, 2: state name, 3: state restrictions URL */
+						__( 'We cannot complete a Form 4473-only sale of %1$s to %2$s. State law still requires ATF registration or approval. See <a href="%3$s">state restrictions</a>.', 'modulargunworks' ),
+						$label,
+						$name,
+						esc_url( $state_url )
+					),
+					'error'
+				);
+			}
+			return;
+		}
+	}
+}
+add_action( 'woocommerce_checkout_process', 'modulargunworks_checkout_validate_nfa_states', 4 );
 
 /**
  * State law reminder at checkout.
@@ -845,7 +1288,7 @@ function modulargunworks_checkout_eligibility_field() {
 		array(
 			'type'     => 'checkbox',
 			'class'    => array( 'form-row-wide', 'mgw-checkout-eligibility-field' ),
-			'label'    => __( 'By placing this order I confirm that I meet the minimum age laws for firearms and ammunition in my order (for example 18+ for rifle/shotgun ammunition in many jurisdictions, 21+ for handguns, frames/receivers, and handgun ammunition where applicable), I am not legally prohibited under federal, state, or local law from receiving or possessing the items ordered, I am the actual purchaser/transferee, and I agree to the site Terms & Returns policies linked in the notices above.', 'modulargunworks' ),
+			'label'    => __( 'By placing this order I confirm that I meet the minimum age laws for firearms and ammunition in my order (for example 18+ for rifles/shotguns and rifle/shotgun ammunition in many jurisdictions, 21+ for handguns, frames/receivers, silencers, and handgun ammunition where applicable), I am not legally prohibited under federal, state, or local law from receiving or possessing the items ordered, I am the actual purchaser/transferee, and I agree to the site Terms & Returns policies linked in the notices above.', 'modulargunworks' ),
 			'required' => true,
 		)
 	);
@@ -1261,3 +1704,242 @@ function modulargunworks_cf7_skip_mail_for_service_request( $skip_mail, $contact
 }
 add_filter( 'wpcf7_skip_mail', 'modulargunworks_cf7_skip_mail_for_service_request', 20, 2 );
 
+/**
+ * WooCommerce attribute lookup is enabled but the lookup table is empty.
+ * That makes ?filter_brand=ruger (and caliber, etc.) match zero products.
+ */
+function modulargunworks_disable_empty_attribute_lookup( $value ) {
+	unset( $value );
+	return 'no';
+}
+add_filter( 'pre_option_woocommerce_attribute_lookup_enabled', 'modulargunworks_disable_empty_attribute_lookup' );
+
+/**
+ * Department filter rail (MGW_DEPARTMENT_FILTERS): query, sort, related products, no PDP sidebar.
+ */
+function modulargunworks_department_filters_product_query( $q ) {
+	if ( ! class_exists( 'MGW_Department_Filters' ) || ! MGW_Department_Filters::enabled() ) {
+		return;
+	}
+	if ( ! modulargunworks_is_wc_product_listing() ) {
+		return;
+	}
+
+	if ( MGW_Department_Filters::is_instock_only() ) {
+		$meta_query = (array) $q->get( 'meta_query' );
+		$meta_query[] = array(
+			'key'   => '_stock_status',
+			'value' => 'instock',
+		);
+		$q->set( 'meta_query', $meta_query );
+	}
+
+	if ( ! function_exists( 'wc_get_attribute_taxonomies' ) ) {
+		return;
+	}
+
+	$tax_query = (array) $q->get( 'tax_query' );
+	foreach ( wc_get_attribute_taxonomies() as $attr ) {
+		$key = 'filter_' . $attr->attribute_name;
+		if ( empty( $_GET[ $key ] ) ) {
+			continue;
+		}
+		$raw   = wc_clean( wp_unslash( $_GET[ $key ] ) );
+		$slugs = array_filter( array_map( 'trim', explode( ',', (string) $raw ) ) );
+		if ( empty( $slugs ) ) {
+			continue;
+		}
+		$tax_query[] = array(
+			'taxonomy' => wc_attribute_taxonomy_name( $attr->attribute_name ),
+			'field'    => 'slug',
+			'terms'    => $slugs,
+			'operator' => 'IN',
+		);
+	}
+	if ( ! empty( $tax_query ) ) {
+		if ( ! isset( $tax_query['relation'] ) ) {
+			$tax_query['relation'] = 'AND';
+		}
+		$q->set( 'tax_query', $tax_query );
+	}
+}
+add_action( 'woocommerce_product_query', 'modulargunworks_department_filters_product_query', 20 );
+
+/**
+ * @param array  $args
+ * @param string $orderby
+ * @param string $order
+ * @return array
+ */
+function modulargunworks_department_filters_default_sort( $args, $orderby, $order ) {
+	unset( $order );
+	if ( ! class_exists( 'MGW_Department_Filters' ) || ! MGW_Department_Filters::enabled() ) {
+		return $args;
+	}
+	if ( ! modulargunworks_is_wc_product_listing() || isset( $_GET['orderby'] ) ) {
+		return $args;
+	}
+	$args['orderby']  = 'meta_value';
+	$args['meta_key'] = '_stock_status';
+	$args['order']    = 'ASC';
+	return $args;
+}
+add_filter( 'woocommerce_get_catalog_ordering_args', 'modulargunworks_department_filters_default_sort', 5, 3 );
+
+/**
+ * @return void
+ */
+function modulargunworks_department_filters_remove_product_sidebar() {
+	if ( class_exists( 'MGW_Department_Filters' ) && MGW_Department_Filters::enabled() && is_product() ) {
+		remove_action( 'woocommerce_sidebar', 'woocommerce_get_sidebar', 10 );
+	}
+}
+add_action( 'wp', 'modulargunworks_department_filters_remove_product_sidebar' );
+
+/**
+ * @param array<int> $related_posts
+ * @param int        $product_id
+ * @param array      $args
+ * @return array<int>
+ */
+function modulargunworks_department_filters_related_products( $related_posts, $product_id, $args ) {
+	unset( $args );
+	if ( ! class_exists( 'MGW_Department_Filters' ) || ! MGW_Department_Filters::enabled() ) {
+		return $related_posts;
+	}
+	$product = wc_get_product( $product_id );
+	if ( ! $product ) {
+		return $related_posts;
+	}
+
+	$tax_query = array( 'relation' => 'AND' );
+	$cat_ids   = array_filter( array_map( 'intval', (array) $product->get_category_ids() ) );
+	if ( ! empty( $cat_ids ) ) {
+		$tax_query[] = array(
+			'taxonomy' => 'product_cat',
+			'field'    => 'term_id',
+			'terms'    => $cat_ids,
+			'operator' => 'IN',
+		);
+	}
+	$caliber_ids = wc_get_product_terms( $product_id, 'pa_caliber', array( 'fields' => 'ids' ) );
+	if ( ! empty( $caliber_ids ) && ! is_wp_error( $caliber_ids ) ) {
+		$tax_query[] = array(
+			'taxonomy' => 'pa_caliber',
+			'field'    => 'term_id',
+			'terms'    => array_map( 'intval', $caliber_ids ),
+			'operator' => 'IN',
+		);
+	}
+
+	$query_args = array(
+		'status'  => 'publish',
+		'limit'   => 4,
+		'exclude' => array( (int) $product_id ),
+		'return'  => 'ids',
+	);
+	if ( count( $tax_query ) > 1 ) {
+		$query_args['tax_query'] = $tax_query;
+	}
+
+	$ids = wc_get_products( $query_args );
+	if ( is_array( $ids ) && ! empty( $ids ) ) {
+		return array_map( 'intval', $ids );
+	}
+	return $related_posts;
+}
+add_filter( 'woocommerce_related_products', 'modulargunworks_department_filters_related_products', 10, 3 );
+
+/**
+ * Invalidate facet counts and anonymous archive HTML caches when products change.
+ */
+function modulargunworks_bust_catalog_caches() {
+	if ( class_exists( 'MGW_Department_Filters' ) ) {
+		MGW_Department_Filters::bust_cache();
+	}
+	$ver = (int) wp_cache_get( 'ver', 'mgw_page_cache' );
+	wp_cache_set( 'ver', $ver + 1, 'mgw_page_cache', 0 );
+}
+add_action( 'save_post_product', 'modulargunworks_bust_catalog_caches' );
+add_action( 'woocommerce_update_product', 'modulargunworks_bust_catalog_caches' );
+add_action( 'woocommerce_new_product', 'modulargunworks_bust_catalog_caches' );
+add_action( 'woocommerce_product_set_stock_status', 'modulargunworks_bust_catalog_caches' );
+add_action( 'deleted_post', 'modulargunworks_bust_catalog_caches' );
+
+/**
+ * Cache anonymous shop, product-category, and product-search HTML in Redis.
+ * Only runs when external object cache (Redis) is active and visitor has an empty cart.
+ */
+function modulargunworks_archive_page_cache_start() {
+	if ( ! wp_using_ext_object_cache() || is_admin() || is_user_logged_in() ) {
+		return;
+	}
+	if ( empty( $_SERVER['REQUEST_METHOD'] ) || 'GET' !== strtoupper( $_SERVER['REQUEST_METHOD'] ) ) {
+		return;
+	}
+	if ( isset( $_GET['add-to-cart'] ) || isset( $_GET['wc-ajax'] ) || isset( $_GET['nocache'] ) ) {
+		return;
+	}
+	if ( ! empty( $_COOKIE['woocommerce_items_in_cart'] ) ) {
+		return;
+	}
+	$is_target = ( function_exists( 'is_shop' ) && is_shop() )
+		|| ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() )
+		|| ( is_search() && isset( $_GET['post_type'] ) && 'product' === $_GET['post_type'] );
+	if ( ! $is_target ) {
+		return;
+	}
+
+	$ver = wp_cache_get( 'ver', 'mgw_page_cache' );
+	if ( false === $ver ) {
+		$ver = 1;
+		wp_cache_set( 'ver', $ver, 'mgw_page_cache', 0 );
+	}
+	$uri       = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+	$cache_key = 'html_' . (int) $ver . '_' . md5( $uri );
+	$cached    = wp_cache_get( $cache_key, 'mgw_page_cache' );
+
+	if ( is_string( $cached ) && '' !== $cached ) {
+		if ( ! headers_sent() ) {
+			header( 'X-MGW-Page-Cache: HIT' );
+		}
+		echo $cached;
+		exit;
+	}
+
+	if ( ! headers_sent() ) {
+		header( 'X-MGW-Page-Cache: MISS' );
+	}
+	ob_start(
+		static function ( $html ) use ( $cache_key ) {
+			if ( is_string( $html ) && strlen( $html ) > 2000 && 200 === http_response_code() ) {
+				wp_cache_set( $cache_key, $html, 'mgw_page_cache', 600 );
+			}
+			return $html;
+		}
+	);
+}
+add_action( 'template_redirect', 'modulargunworks_archive_page_cache_start', 1 );
+
+/**
+ * Phase 2: Rank product title matches ahead of body/accessory matches in search.
+ */
+function modulargunworks_search_title_first_orderby( $orderby, $query ) {
+	if ( is_admin() || ! $query->is_main_query() || ! $query->is_search() ) {
+		return $orderby;
+	}
+	$s = trim( (string) $query->get( 's' ) );
+	if ( $s === '' ) {
+		return $orderby;
+	}
+	global $wpdb;
+	$like_prefix = $wpdb->esc_like( $s ) . '%';
+	$like_any    = '%' . $wpdb->esc_like( $s ) . '%';
+	$case = $wpdb->prepare(
+		"CASE WHEN {$wpdb->posts}.post_title LIKE %s THEN 0 WHEN {$wpdb->posts}.post_title LIKE %s THEN 1 ELSE 2 END ASC",
+		$like_prefix,
+		$like_any
+	);
+	return $orderby ? ( $case . ', ' . $orderby ) : $case;
+}
+add_filter( 'posts_orderby', 'modulargunworks_search_title_first_orderby', 20, 2 );

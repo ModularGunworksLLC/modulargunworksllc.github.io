@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 
 get_header();
 ?>
-<main class="mgw-checkout-page woocommerce woocommerce-checkout" style="max-width: 1200px; margin: 0 auto; padding: 2rem;">
+<main class="mgw-checkout-page woocommerce woocommerce-checkout">
 	<?php
 	while ( have_posts() ) :
 		the_post();

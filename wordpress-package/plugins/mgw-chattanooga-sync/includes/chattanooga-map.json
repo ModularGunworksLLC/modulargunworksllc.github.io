@@ -25,7 +25,10 @@
     "style": ["Style", "Model Style", "Configuration"],
     "shotshell_length": ["Shotshell Length", "Shell Length", "ShellLength", "Length"],
     "shot_material": ["Shot Material", "ShotMaterial", "Pellet Material"],
-    "lead_free": ["Lead Free", "Lead-Free", "LeadFree", "Non-Lead"]
+    "lead_free": ["Lead Free", "Lead-Free", "LeadFree", "Non-Lead"],
+    "can_dropship": ["Drop Ship Flag", "DropShip Flag", "Can Drop Ship"],
+    "drop_ship_flag": ["Drop Ship Flag"],
+    "drop_ship_price": ["Drop Ship Price", "DropShip Price"]
   },
   "category_mapping_file": "category-mapping.json"
 }

@@ -1,0 +1,164 @@
+.mgw-pr-alert {
+	background: #fff3f3;
+	border: 1px solid #b32d2e;
+	color: #1d2327;
+	padding: 0.85em 1em;
+	margin: 0 0 1.25em;
+}
+
+.mgw-pr-alert strong {
+	display: block;
+	margin-bottom: 0.35em;
+	color: #b32d2e;
+}
+
+.mgw-pr-alert ul {
+	margin: 0.25em 0 0 1.25em;
+}
+
+.mgw-pr-billing .mgw-pr-field-error {
+	color: #b32d2e;
+	display: block;
+	font-size: 0.9em;
+	margin-top: 0.35em;
+}
+
+.mgw-pr-billing .woocommerce-invalid input,
+.mgw-pr-billing .woocommerce-invalid select,
+.mgw-pr-billing .woocommerce-invalid textarea,
+.mgw-pr-billing .woocommerce-invalid .select2-selection {
+	border-color: #b32d2e !important;
+}
+
+#payment .mgw-pr-field-error {
+	color: #b32d2e;
+	display: block;
+	font-size: 0.9em;
+	margin-top: 0.35em;
+}
+
+#payment .woocommerce-invalid input {
+	border-color: #b32d2e !important;
+}
+
+/* Order-pay: readable layout on phones */
+@media (max-width: 768px) {
+	.mgw-checkout-page {
+		padding: 0.85rem 0.75rem 2rem;
+	}
+
+	.mgw-pr-why {
+		font-size: 0.95rem;
+		line-height: 1.45;
+		word-break: break-word;
+	}
+
+	.mgw-pr-billing {
+		margin: 1em 0 1.25em !important;
+	}
+
+	.mgw-pr-billing h3 {
+		font-size: 1.15rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.mgw-pr-billing > p {
+		font-size: 0.9rem;
+		line-height: 1.4;
+		margin-bottom: 0.85rem;
+	}
+
+	/* Stack side-by-side Woo / EPX fields */
+	.mgw-pr-billing .form-row-first,
+	.mgw-pr-billing .form-row-last,
+	#payment .form-row-first,
+	#payment .form-row-last {
+		float: none !important;
+		width: 100% !important;
+		margin-right: 0 !important;
+		margin-left: 0 !important;
+	}
+
+	.mgw-pr-billing input.input-text,
+	.mgw-pr-billing select,
+	.mgw-pr-billing textarea,
+	#payment input.input-text {
+		font-size: 16px !important; /* prevent iOS zoom on focus */
+		width: 100%;
+		box-sizing: border-box;
+		max-width: 100%;
+	}
+
+	/* Order summary: stack rows so amounts stay readable */
+	#order_review table.shop_table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	#order_review table.shop_table thead {
+		display: none;
+	}
+
+	#order_review table.shop_table tbody tr,
+	#order_review table.shop_table tfoot tr {
+		display: block;
+		padding: 0.75rem 0;
+		border-bottom: 1px solid #e0e0e0;
+	}
+
+	#order_review table.shop_table tbody td,
+	#order_review table.shop_table tfoot th,
+	#order_review table.shop_table tfoot td {
+		display: block;
+		width: 100% !important;
+		box-sizing: border-box;
+		text-align: left !important;
+		padding: 0.15rem 0 !important;
+		border: none !important;
+	}
+
+	#order_review table.shop_table tbody td.product-name {
+		font-weight: 600;
+	}
+
+	#order_review table.shop_table tbody td.product-quantity::before {
+		content: "Qty: ";
+		font-weight: 600;
+		color: #555;
+	}
+
+	#order_review table.shop_table tbody td.product-subtotal::before {
+		content: "Total: ";
+		font-weight: 600;
+		color: #555;
+	}
+
+	#order_review table.shop_table tfoot th {
+		font-weight: 600;
+		color: #333;
+	}
+
+	#order_review table.shop_table tfoot td.product-total {
+		font-size: 1.05rem;
+		font-weight: 700;
+		padding-top: 0.25rem !important;
+	}
+
+	#payment {
+		margin-top: 0.5rem;
+	}
+
+	#payment .payment_methods {
+		padding-left: 0;
+	}
+
+	#payment #place_order {
+		float: none !important;
+		display: block;
+		width: 100% !important;
+		box-sizing: border-box;
+		min-height: 48px;
+		margin: 0.75rem 0 1rem;
+		font-size: 1.05rem !important;
+	}
+}

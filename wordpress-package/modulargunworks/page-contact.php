@@ -8,7 +8,7 @@ $maps_src = function_exists( 'modulargunworks_get_maps_embed_url' ) ? modulargun
 <main>
   <section class="contact-hero">
     <h1 class="page-title"><?php esc_html_e( 'Contact Us', 'modulargunworks' ); ?></h1>
-    <p class="contact-hero-subtitle"><?php esc_html_e( 'Questions about orders, transfers, or services? Call, email, or visit our Huntsville-area FFL storefront.', 'modulargunworks' ); ?></p>
+    <p class="contact-hero-subtitle"><?php esc_html_e( 'Questions about orders, transfers, or services? Call or email our Huntsville-area FFL.', 'modulargunworks' ); ?></p>
   </section>
 
   <div class="contact-wrapper">
@@ -33,12 +33,9 @@ $maps_src = function_exists( 'modulargunworks_get_maps_embed_url' ) ? modulargun
         <span class="info-icon"><i class="fas fa-map-marker-alt"></i></span>
         <div class="info-content">
           <h3><?php esc_html_e( 'Location', 'modulargunworks' ); ?></h3>
-          <?php if ( function_exists( 'modulargunworks_get_address_display' ) ) : ?>
-            <p class="contact-address-block"><?php echo esc_html( modulargunworks_get_address_display() ); ?></p>
-          <?php else : ?>
-            <p>Huntsville, AL</p>
-          <?php endif; ?>
-          <p><strong><?php esc_html_e( 'Hours:', 'modulargunworks' ); ?></strong> <?php esc_html_e( 'M-F 9AM-6PM, Sat 10AM-4PM CT', 'modulargunworks' ); ?></p>
+          <p class="contact-address-block"><?php esc_html_e( 'Huntsville, AL', 'modulargunworks' ); ?></p>
+          <p class="contact-address-note"><?php esc_html_e( 'Huntsville-area FFL. Shipping address provided when you arrange a transfer.', 'modulargunworks' ); ?></p>
+          <p><strong><?php esc_html_e( 'Hours:', 'modulargunworks' ); ?></strong> <?php esc_html_e( 'Mon-Fri 9am-6pm, Sat 10am-4pm CT', 'modulargunworks' ); ?></p>
           <p class="contact-ffl-link"><a href="<?php echo esc_url( home_url( '/ffl-transfers/' ) ); ?>"><?php esc_html_e( 'FFL transfer info & fees →', 'modulargunworks' ); ?></a></p>
         </div>
       </div>
@@ -99,7 +96,7 @@ $maps_src = function_exists( 'modulargunworks_get_maps_embed_url' ) ? modulargun
 .contact-form-section input[type="text"],
 .contact-form-section input[type="email"],
 .contact-form-section input[type="tel"],
-.contact-form-section textarea{width:100%;max-width:100%;padding:.6rem .7rem;border:1px solid #cfcfcf;border-radius:8px;font-size:16px;}
+.contact-form-section textarea{width:100%;max-width:100%;box-sizing:border-box;padding:.6rem .7rem;border:1px solid #cfcfcf;border-radius:8px;font-size:16px;}
 .contact-form-section textarea{min-height:120px;resize:vertical;}
 .contact-form-section .wpcf7-submit{background:var(--color-primary);color:#fff;border:0;border-radius:8px;padding:.65rem 1.1rem;font-weight:600;cursor:pointer;min-height:44px;}
 .contact-form-section .wpcf7-submit:hover{background:#8b1a1a;color:#fff;}

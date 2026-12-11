@@ -108,7 +108,7 @@ class MGW_Chattanooga_Sync {
         <div class="wrap">
             <h1><?php esc_html_e('Chattanooga Product Sync', 'mgw-chattanooga-sync'); ?></h1>
             <p class="description" style="max-width:720px;">
-                <?php esc_html_e('Sync pulls the catalog CSV directly from your Chattanooga API (GET /rest/v5/items/product-feed — the same signed export the dealer portal uses). It is cached under wp-content/uploads/mgw-chattanooga-cache/ between batches. No separate script or /tmp file is required. To force use of a local file instead, define MGW_CHATTANOOGA_LEGACY_CSV_PATH in wp-config.php.', 'mgw-chattanooga-sync'); ?>
+                <?php esc_html_e('Sync pulls the catalog CSV from Chattanooga (GET /rest/v5/items/product-feed), writes vendor offers, then the projector publishes one Woo product per UPC (lowest in-stock dealer cost vs Lipsey’s). Customer price stays MSRP then MAP.', 'mgw-chattanooga-sync'); ?>
             </p>
 
             <form method="post" action="options.php">
@@ -229,7 +229,9 @@ class MGW_Chattanooga_Sync {
         }
         if ($top === 'Firearms') {
             if (strpos($u, 'HANDGUN') !== false) return 'handguns';
+            if (strpos($u, 'SHORT BARREL') !== false && strpos($u, 'SHOTGUN') !== false) return 'short-barreled-shotguns';
             if (strpos($u, 'SHORT BARREL') !== false && strpos($u, 'RIFLE') !== false) return 'short-barreled-rifles';
+            if (strpos($u, 'SUPPRESS') !== false || strpos($u, 'SILENCER') !== false) return 'suppressors';
             if (strpos($u, 'RIFLE') !== false) return 'rifles';
             if (strpos($u, 'SHOTGUN') !== false) return 'shotguns';
             if (strpos($u, 'LOWER') !== false) return 'lowers';
@@ -280,7 +282,12 @@ class MGW_Chattanooga_Sync {
             return $existing;
         }
         if ($existing && (int) $existing->parent !== $parent_id) {
-            return null;
+            // Reparent orphan/empty category slugs (e.g. pre-created suppressors) under the mapped parent.
+            $upd = wp_update_term((int) $existing->term_id, 'product_cat', ['parent' => $parent_id]);
+            if (is_wp_error($upd)) {
+                return null;
+            }
+            return get_term((int) $existing->term_id, 'product_cat');
         }
         $name = $sub_display_name ?? ucfirst(str_replace('-', ' ', $sub_slug));
         $t = wp_insert_term($name, 'product_cat', ['slug' => $sub_slug, 'parent' => $parent_id]);
@@ -297,8 +304,9 @@ class MGW_Chattanooga_Sync {
     }
 
     /**
-     * NFA / SOT-restricted merchandise: suppressors, SBRs, dedicated NFA parts trees.
-     * Allows suppressor cleaning chemicals (non-serialized consumables) only.
+     * NFA / SOT merchandise categories (suppressors, SBRs, NFA parts trees, related accessories).
+     * Used for catalog tagging + FFL shipping class — no longer blocked from publish.
+     * Suppressor cleaning chemicals are excluded (non-serialized consumables).
      */
     private function is_nfa_vendor_category($cat_key) {
         if (!is_string($cat_key) || $cat_key === '') {
@@ -306,14 +314,15 @@ class MGW_Chattanooga_Sync {
         }
         $ck = $cat_key;
 
+        // Accessories and sights are not NFA firearms.
         if (strcasecmp($ck, 'Suppressor Cleaners') === 0) {
             return false;
         }
         if (stripos($ck, 'Suppressors Accessories') === 0) {
-            return true;
+            return false;
         }
         if (stripos($ck, 'Suppressor Height Sights') !== false) {
-            return true;
+            return false;
         }
 
         if (stripos($ck, 'Short Barreled Rifle') !== false || stripos($ck, 'Short Barreled Rifles') !== false) {
@@ -333,10 +342,57 @@ class MGW_Chattanooga_Sync {
             return true;
         }
         if (stripos($ck, 'Suppressors and Parts') === 0) {
-            return true;
+            return false;
         }
 
         return false;
+    }
+
+    /**
+     * Flush object cache without aborting a catalog batch if Redis blips.
+     */
+    private function flush_object_cache_quietly() {
+        try {
+            wp_cache_flush();
+        } catch (Throwable $e) {
+            if (defined('WP_CLI') && WP_CLI) {
+                WP_CLI::warning('Object cache flush skipped: ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Whether NFA catalog rows should be held back (draft / skip create).
+     * Default: open (false). Set MGW_NFA_HOLD_ENABLED true in wp-config to re-block.
+     */
+    private function nfa_hold_enabled() {
+        if (defined('MGW_NFA_HOLD_ENABLED')) {
+            return (bool) MGW_NFA_HOLD_ENABLED;
+        }
+        return false;
+    }
+
+    /**
+     * Mark NFA products for checkout/shipping (Form 4 / SOT workflows) and assign firearms shipping class.
+     *
+     * @param WC_Product $product
+     * @param string     $cat_key
+     */
+    private function apply_nfa_product_flags($product, $cat_key) {
+        if (!$product || !is_a($product, 'WC_Product')) {
+            return;
+        }
+        if (!$this->is_nfa_vendor_category($cat_key)) {
+            $product->delete_meta_data('_mgw_nfa_item');
+            return;
+        }
+        $product->update_meta_data('_mgw_nfa_item', '1');
+        $product->delete_meta_data('_mgw_nfa_hold');
+
+        $term = get_term_by('slug', 'firearms', 'product_shipping_class');
+        if ($term && !is_wp_error($term) && method_exists($product, 'set_shipping_class_id')) {
+            $product->set_shipping_class_id((int) $term->term_id);
+        }
     }
 
     /**
@@ -382,6 +438,61 @@ class MGW_Chattanooga_Sync {
             return '';
         }
         return $img;
+    }
+
+    /**
+     * Map a normalized Chattanooga row to a vendor-offer payload.
+     */
+    private function build_vendor_offer(array $n, array $row, $sku, $cat_key) {
+        $upc = isset($n['upc']) ? trim((string) $n['upc']) : '';
+        if ($upc === '' && !empty($row['UPC'])) {
+            $upc = trim((string) $row['UPC']);
+        }
+        $name = $n['name'] ?? $row['Web Item Name'] ?? $row['Item Name'] ?? $row['Description'] ?? 'No Name';
+        $brand = $n['brand'] ?? $row['Manufacturer'] ?? '';
+        $desc = $n['description'] ?? $row['Web Item Description'] ?? '';
+        $extra = [];
+        foreach (['caliber', 'bullet_type', 'grain', 'round_count', 'capacity', 'gauge', 'velocity', 'shot_size', 'casing', 'product_line', 'style'] as $k) {
+            if (!empty($n[$k])) {
+                $extra[$k] = $n[$k];
+            }
+        }
+        $mfr_item = trim((string) ($row['Manufacturer Item Number'] ?? $row['Manufacturer Item #'] ?? ''));
+        if ($mfr_item !== '') {
+            $extra['mfr_item'] = $mfr_item;
+        }
+        $ds_price = $n['drop_ship_price'] ?? $row['Drop Ship Price'] ?? null;
+        if ($ds_price === '') {
+            $ds_price = null;
+        }
+        $can_ds = false;
+        if (class_exists('MGW_Vendor_Offers')) {
+            $can_ds = MGW_Vendor_Offers::parse_bool($n['can_dropship'] ?? $n['drop_ship_flag'] ?? $row['Drop Ship Flag'] ?? false);
+        }
+
+        $dealer_cost = $n['price'] ?? $row['Price'] ?? 0;
+        $map_price = $n['map'] ?? $row['MAP'] ?? 0;
+        if (class_exists('MGW_Catalog_Helpers')) {
+            $map_price = MGW_Catalog_Helpers::sanitize_map_price($map_price, $dealer_cost);
+        }
+
+        return [
+            'vendor' => 'chattanooga',
+            'vendor_sku' => $sku,
+            'upc' => $upc,
+            'dealer_cost' => $dealer_cost,
+            'map_price' => $map_price,
+            'msrp' => $n['msrp'] ?? $row['MSRP'] ?? 0,
+            'qty' => (int) ($n['stock'] ?? $row['Quantity In Stock'] ?? $row['Quantity Available'] ?? 0),
+            'can_dropship' => $can_ds,
+            'drop_ship_price' => $ds_price,
+            'name' => (string) $name,
+            'brand' => is_string($brand) ? trim($brand) : '',
+            'image_url' => $this->resolve_valid_image_url($n, $row, $sku),
+            'category_key' => (string) $cat_key,
+            'description' => is_string($desc) ? $desc : '',
+            'extra' => $extra,
+        ];
     }
 
     /**
@@ -559,11 +670,17 @@ class MGW_Chattanooga_Sync {
             if (!is_array($mapping)) {
                 throw new Exception('Category mapping JSON is invalid');
             }
+            $log[] = 'Category mapping loaded (' . count($mapping) . ' keys). Offers project through MGW_Product_Projector.';
 
             // 2) CSV path: API product-feed (canonical) or optional legacy file (may reset batch offset)
             $csv_path = $this->resolve_csv_path_for_sync($log);
-            $offset   = (int) get_option('mgw_chattanooga_batch_offset', 0);
-            $batch_size = 50;
+            $nfa_only = (get_option('mgw_sync_nfa_only', '0') === '1');
+            $offset_option = $nfa_only ? 'mgw_chattanooga_nfa_offset' : 'mgw_chattanooga_batch_offset';
+            $offset   = (int) get_option($offset_option, 0);
+            $batch_size = $nfa_only ? 150 : 50;
+            if ($nfa_only) {
+                $log[] = 'NFA-only import mode (mgw_sync_nfa_only=1).';
+            }
 
             $batch_processed = 0;
             $row_no = 0;
@@ -616,7 +733,7 @@ class MGW_Chattanooga_Sync {
                 $sku = $n['sku'] ?? $row['SKU'] ?? $row['Item Number'] ?? '';
                 $sku = is_string($sku) ? trim($sku) : '';
                 if (!$sku) {
-                    update_option('mgw_chattanooga_batch_offset', $row_no);
+                    update_option($offset_option, $row_no);
                     $last_row = $row_no;
                     continue;
                 }
@@ -624,186 +741,35 @@ class MGW_Chattanooga_Sync {
                 // Map Category (Parent + Child)
                 $cat_key = $n['category_key'] ?? $row['Category'] ?? '';
                 $cat_key = is_string($cat_key) ? trim($cat_key) : '';
-                $map = $mapping[$cat_key] ?? null;
 
-                if (!$map) {
-                    $top_cat = 'New Arrivals';
-                    $parent_slug = 'new-arrivals';
-                    $sub_slug = null;
-                } else {
-                    $top_cat = $map['top'] ?? 'New Arrivals';
-                    $parent_slug = $this->top_to_slug($top_cat);
-                    $sub_slug = $this->sub_to_slug($top_cat, $map['sub'] ?? '');
-                }
-
-                // NFA / SOT-restricted — never publish; draft existing SKUs; skip creating new.
-                if ($this->is_nfa_vendor_category($cat_key)) {
-                    $nfa_pid = wc_get_product_id_by_sku($sku);
-                    if ($nfa_pid) {
-                        $p = wc_get_product((int) $nfa_pid);
-                        if ($p) {
-                            $p->set_status('draft');
-                            $p->set_catalog_visibility('hidden');
-                            $p->save();
-                        }
-                        update_post_meta((int) $nfa_pid, '_mgw_nfa_hold', '1');
-                    }
-                    update_option('mgw_chattanooga_batch_offset', $row_no);
-                    $last_row = $row_no;
-                    $batch_processed++;
-                    continue;
-                }
-
-                $msrp_raw = $n['msrp'] ?? $row['MSRP'] ?? '';
-                $map_raw  = $n['map'] ?? $row['MAP'] ?? '';
-                $list_price = $this->resolve_listing_price($n, $row);
-                $image_url  = $this->resolve_valid_image_url($n, $row, $sku);
-
-                $sellable = ($list_price !== null && $list_price > 0 && $image_url !== '');
-                $desired_stock_qty = (int) ($n['stock'] ?? $row['Quantity In Stock'] ?? $row['Quantity Available'] ?? 0);
-
-                $product_id = wc_get_product_id_by_sku($sku);
-                $is_existing = (bool) $product_id;
-
-                if ($is_existing) {
-                    $product = wc_get_product($product_id);
-                } else {
-                    $product = new WC_Product_Simple();
-                    $product->set_sku($sku);
-                }
-
-                if (!$product || !is_a($product, 'WC_Product')) {
-                    update_option('mgw_chattanooga_batch_offset', $row_no);
+                // NFA-only pass: skip non-NFA without consuming batch quota or main catalog offset.
+                if ($nfa_only && !$this->is_nfa_vendor_category($cat_key)) {
+                    update_option($offset_option, $row_no);
                     $last_row = $row_no;
                     continue;
                 }
 
-                if (!$is_existing) {
-                    $name = $n['name'] ?? $row['Web Item Name'] ?? $row['Item Name'] ?? $row['Description'] ?? 'No Name';
-                    $product->set_name((string) $name);
-                    $desc = $n['description'] ?? $row['Web Item Description'] ?? '';
-                    if (is_string($desc) && trim($desc) !== '') {
-                        $product->set_short_description(wp_kses_post($desc));
-                    }
+                if (!class_exists('MGW_Vendor_Offers') || !class_exists('MGW_Product_Projector')) {
+                    throw new Exception('MGW Vendor Catalog classes missing. Activate mgw-vendor-catalog or keep it next to this plugin.');
                 }
 
-                $dealer_price = $n['price'] ?? $row['Price'] ?? '';
-                if ($dealer_price !== '' && $dealer_price !== null) {
-                    $product->update_meta_data('_chattanooga_dealer_price', (string) $dealer_price);
-                }
-
-                if ($cat_key !== '') {
-                    $product->update_meta_data('_category_key', (string) $cat_key);
-                }
-                $product->update_meta_data('_msrp', (string) (is_scalar($msrp_raw) ? $msrp_raw : ''));
-                $product->update_meta_data('_map', (string) (is_scalar($map_raw) ? $map_raw : ''));
-
-                $brand = $n['brand'] ?? $row['Manufacturer'] ?? '';
-                $brand = is_string($brand) ? trim($brand) : '';
-                if ($brand !== '') {
-                    $product->update_meta_data('_manufacturer', $brand);
-                }
-
-                $product->update_meta_data('_chattanooga_image_url', $image_url);
-
-                $product->set_manage_stock(true);
-                $product->set_stock_quantity($desired_stock_qty);
-                if ($desired_stock_qty > 0) {
-                    $product->set_stock_status('instock');
-                } else {
-                    $product->set_stock_status('outofstock');
-                }
-
-                if ($sellable) {
-                    $product->set_regular_price((string) $list_price);
-                    $product->set_sale_price('');
-                    $product->set_price((string) $list_price);
-                    $product->set_status('publish');
-                    $product->set_catalog_visibility('visible');
-                    delete_post_meta($product->get_id(), '_mgw_nfa_hold');
-                } else {
-                    $product->set_regular_price('');
-                    $product->set_sale_price('');
-                    $product->set_price('');
-                    $product->set_status('draft');
-                    $product->set_catalog_visibility('hidden');
-                }
-
-                $upc = isset($n['upc']) ? trim((string) $n['upc']) : '';
-                if ($upc === '' && !empty($row['UPC'])) {
-                    $upc = trim((string) $row['UPC']);
-                }
-                if ($upc !== '' && method_exists($product, 'set_global_unique_id')) {
-                    $upc_value = sanitize_text_field($upc);
-                    try {
-                        $product->set_global_unique_id($upc_value);
-                    } catch (Throwable $t) {
-                        // Duplicate/invalid GTIN should not stop the whole sync batch.
-                        $product->delete_meta_data('_global_unique_id');
-                        $product->update_meta_data('_mgw_gtin_conflict', $upc_value);
-                        $product->update_meta_data('_mgw_gtin_conflict_message', substr($t->getMessage(), 0, 255));
-                        error_log(sprintf('[MGW Chattanooga Sync] GTIN conflict for SKU %s (UPC %s): %s', $sku, $upc_value, $t->getMessage()));
-                    }
-                }
-
-                $before_id = $product->get_id();
-                try {
-                    $product->save();
-                } catch (Throwable $t) {
-                    $msg = (string) $t->getMessage();
-                    if (stripos($msg, 'Invalid or duplicated GTIN') !== false || stripos($msg, 'duplicated GTIN') !== false) {
-                        // Some stores enforce unique GTIN globally; skip GTIN and keep syncing.
-                        if (method_exists($product, 'set_global_unique_id')) {
-                            try {
-                                $product->set_global_unique_id('');
-                            } catch (Throwable $ignore) {
-                                // no-op
-                            }
-                        }
-                        $product->delete_meta_data('_global_unique_id');
-                        $product->update_meta_data('_mgw_gtin_conflict_message', substr($msg, 0, 255));
-                        try {
-                            $product->save();
-                            error_log(sprintf('[MGW Chattanooga Sync] Retried save without GTIN for SKU %s: %s', $sku, $msg));
-                        } catch (Throwable $retryError) {
-                            $skipped_saves++;
-                            update_option('mgw_chattanooga_batch_offset', $row_no);
-                            $last_row = $row_no;
-                            $batch_processed++;
-                            error_log(sprintf('[MGW Chattanooga Sync] Save failed for SKU %s even after GTIN reset: %s', $sku, $retryError->getMessage()));
-                            continue;
-                        }
-                    } else {
-                        throw $t;
-                    }
-                }
-                $pid = $product->get_id();
-                if ($pid && $sellable) {
-                    $this->maybe_set_featured_image_from_feed($pid, $image_url, $sku);
-                }
-
-                if (!$before_id && $pid) {
+                $offer = $this->build_vendor_offer($n, $row, $sku, $cat_key);
+                MGW_Vendor_Offers::upsert($offer);
+                $proj = MGW_Product_Projector::project_offer($offer);
+                if (!empty($proj['created'])) {
                     $created++;
-                } elseif ($before_id) {
+                } elseif (!empty($proj['updated'])) {
                     $updated++;
+                } elseif (!empty($proj['skipped'])) {
+                    $skipped_saves++;
                 }
 
-                $this->assign_product_categories($pid, $parent_slug, $sub_slug);
-
-                $product = wc_get_product($pid);
-                if ($product && $sellable) {
-                    $this->apply_chattanooga_filter_attributes($product, $n, $row, $parent_slug);
-                }
-
-                update_option('mgw_chattanooga_batch_offset', $row_no);
+                update_option($offset_option, $row_no);
                 $last_row = $row_no;
                 $batch_processed++;
 
-                if ($batch_processed % 10 === 0) {
-                    wp_cache_flush();
-                    if (defined('WP_CLI') && WP_CLI) {
-                        WP_CLI::log("Processed $batch_processed/$batch_size...");
-                    }
+                if ($batch_processed % 10 === 0 && defined('WP_CLI') && WP_CLI) {
+                    WP_CLI::log("Processed $batch_processed/$batch_size...");
                 }
             }
 
@@ -811,11 +777,11 @@ class MGW_Chattanooga_Sync {
             fclose($fh);
 
             if ($end_reached) {
-                update_option('mgw_chattanooga_batch_offset', 0);
+                update_option($offset_option, 0);
                 $log[] = 'End of catalog feed reached; offset reset. Next sync will fetch a fresh feed from the API.';
             }
 
-            wp_cache_flush();
+            $this->flush_object_cache_quietly();
             gc_collect_cycles();
 
             // If we stopped because we hit the batch limit, pause before next batch.
@@ -823,7 +789,7 @@ class MGW_Chattanooga_Sync {
                 sleep(5);
             }
 
-            $log[] = "Batch Done. Processed rows up to row $last_row. Created: $created, Updated: $updated. (Published = MSRP or MAP, valid image URL, not NFA.)";
+            $log[] = "Batch Done. Processed rows up to row $last_row. Created: $created, Updated: $updated. (Offers → projector; published = lowest in-stock dealer cost with MSRP/MAP + image.)";
             $status = implode("\n", $log);
             update_option(self::OPTION_LAST_SYNC, current_time('mysql'));
             update_option(self::OPTION_LAST_STATUS, $status);
@@ -848,6 +814,137 @@ class MGW_Chattanooga_Sync {
         } finally {
             unset($GLOBALS['mgw_chattanooga_sync_import']);
         }
+    }
+
+    /**
+     * Stream the Chattanooga product feed and refresh dealer cost, qty, MAP, MSRP, and UPC.
+     * Projects a product only when one of those changed on an offer that already exists.
+     * New catalog rows are stored and left for the image catalog sync to publish.
+     *
+     * @return array{message:string,rows:int,changed:int,projected:int,zeroed:int}
+     */
+    public function run_price_qty_sync() {
+        $log = [];
+        $seen = [];
+        $rows = 0;
+        $changed = 0;
+        $projected = 0;
+        $zeroed = 0;
+        if (!class_exists('MGW_Vendor_Offers') || !class_exists('MGW_Product_Projector') || !class_exists('MGW_Catalog_Helpers')) {
+            throw new Exception('MGW Vendor Catalog classes missing.');
+        }
+        MGW_Product_Projector::$skip_featured_image = true;
+        try {
+            $path = $this->download_product_feed_csv_from_api();
+            $log[] = 'Fetched feed ' . basename($path);
+            $fh = fopen($path, 'rb');
+            if (!$fh) {
+                throw new Exception('Could not read ' . $path);
+            }
+            $headers = fgetcsv($fh);
+            if (!$headers || !is_array($headers)) {
+                fclose($fh);
+                throw new Exception('CSV header row is missing');
+            }
+            $headers = array_map(static function ($h) {
+                return trim((string) $h);
+            }, $headers);
+            $vendor_map = class_exists('MGW_Normalizer')
+                ? (MGW_Normalizer::load_map(MGW_CHATTANOOGA_SYNC_PATH . 'includes/chattanooga-map.json') ?: MGW_Normalizer::get_chattanooga_map())
+                : ['columns' => []];
+
+            while (($values = fgetcsv($fh)) !== false) {
+                $rows++;
+                $row = [];
+                foreach ($headers as $i => $h) {
+                    if ($h === '') {
+                        continue;
+                    }
+                    $row[$h] = isset($values[$i]) ? (string) $values[$i] : '';
+                }
+                $n = class_exists('MGW_Normalizer') ? MGW_Normalizer::normalize($row, $vendor_map) : $row;
+                $sku = $n['sku'] ?? $row['SKU'] ?? $row['Item Number'] ?? '';
+                $sku = is_string($sku) ? trim($sku) : '';
+                if ($sku === '') {
+                    continue;
+                }
+                $cat_key = $n['category_key'] ?? $row['Category'] ?? '';
+                $cat_key = is_string($cat_key) ? trim($cat_key) : '';
+                $offer = $this->build_vendor_offer($n, $row, $sku, $cat_key);
+                $seen[] = (string) $offer['vendor_sku'];
+                $existing = MGW_Vendor_Offers::get_by_vendor_sku('chattanooga', (string) $offer['vendor_sku']);
+                if (!$existing) {
+                    MGW_Vendor_Offers::upsert($offer);
+                    continue;
+                }
+                if (!$this->offer_price_qty_changed($existing, $offer)) {
+                    continue;
+                }
+                MGW_Vendor_Offers::upsert($offer);
+                $changed++;
+                $result = MGW_Product_Projector::project_offer($offer);
+                $projected += (int) ($result['updated'] ?? 0) + (int) ($result['created'] ?? 0);
+                if ($changed % 250 === 0) {
+                    if (function_exists('wp_cache_flush_runtime')) {
+                        wp_cache_flush_runtime();
+                    }
+                    gc_collect_cycles();
+                    if (defined('WP_CLI') && WP_CLI) {
+                        WP_CLI::log("Price/qty changed {$changed} through row {$rows}");
+                    }
+                }
+            }
+            $complete = feof($fh);
+            fclose($fh);
+            if (!$complete) {
+                throw new Exception('Feed read ended before EOF; absent SKUs were not zeroed.');
+            }
+
+            $absent = MGW_Vendor_Offers::zero_qty_for_absent_skus('chattanooga', $seen);
+            $zeroed = count($absent);
+            foreach ($absent as $row) {
+                $fresh = MGW_Vendor_Offers::get_by_vendor_sku('chattanooga', (string) ($row['vendor_sku'] ?? ''));
+                if ($fresh) {
+                    MGW_Product_Projector::project_offer($fresh);
+                    $projected++;
+                }
+            }
+            $log[] = sprintf(
+                'Rows %d, price/qty changes %d, products projected %d, absent SKUs zeroed %d.',
+                $rows,
+                $changed,
+                $projected,
+                $zeroed
+            );
+            update_option(self::OPTION_LAST_SYNC, current_time('mysql'));
+            update_option(self::OPTION_LAST_STATUS, implode("\n", $log));
+            return [
+                'message' => implode(' ', $log),
+                'rows' => $rows,
+                'changed' => $changed,
+                'projected' => $projected,
+                'zeroed' => $zeroed,
+            ];
+        } finally {
+            MGW_Product_Projector::$skip_featured_image = false;
+        }
+    }
+
+    /**
+     * @param array $existing Stored offer row
+     * @param array $offer Incoming offer before upsert
+     */
+    private function offer_price_qty_changed(array $existing, array $offer) {
+        $cost = MGW_Vendor_Offers::money($offer['dealer_cost'] ?? 0);
+        $map = MGW_Catalog_Helpers::sanitize_map_price($offer['map_price'] ?? 0, $cost);
+        $msrp = MGW_Vendor_Offers::money($offer['msrp'] ?? 0);
+        $upc = MGW_Vendor_Offers::normalize_upc((string) ($offer['upc'] ?? ''));
+        $qty = (int) ($offer['qty'] ?? 0);
+        return abs((float) $existing['dealer_cost'] - $cost) >= 0.0001
+            || abs((float) $existing['map_price'] - $map) >= 0.0001
+            || abs((float) $existing['msrp'] - $msrp) >= 0.0001
+            || (string) $existing['upc'] !== $upc
+            || (int) $existing['qty'] !== $qty;
     }
 
     /**

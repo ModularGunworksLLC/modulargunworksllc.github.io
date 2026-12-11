@@ -7,7 +7,7 @@
       <?php the_excerpt(); ?>
     </article>
   <?php endwhile; else : ?>
-    <p>No posts found.</p>
+    <p>Nothing matched your request. <a href="<?php echo esc_url( home_url( '/shop/' ) ); ?>">Browse the shop</a> or <a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>">contact us</a>.</p>
   <?php endif; ?>
 </main>
 

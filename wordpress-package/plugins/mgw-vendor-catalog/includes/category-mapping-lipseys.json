@@ -1,0 +1,138 @@
+{
+  "Handgun": {
+    "top": "Firearms",
+    "sub": "Handguns"
+  },
+  "Pistol": {
+    "top": "Firearms",
+    "sub": "Handguns"
+  },
+  "Revolver": {
+    "top": "Firearms",
+    "sub": "Handguns"
+  },
+  "Rifle": {
+    "top": "Firearms",
+    "sub": "Rifles"
+  },
+  "Shotgun": {
+    "top": "Firearms",
+    "sub": "Shotguns"
+  },
+  "NFA": {
+    "top": "Firearms",
+    "sub": "Suppressors"
+  },
+  "NFA - Silencer": {
+    "top": "Firearms",
+    "sub": "Suppressors"
+  },
+  "NFA - Short Barrel Rifle": {
+    "top": "Firearms",
+    "sub": "Short Barreled Rifles"
+  },
+  "NFA - Short Barrel Shotgun": {
+    "top": "Firearms",
+    "sub": "Short Barreled Shotguns"
+  },
+  "Suppressor": {
+    "top": "Firearms",
+    "sub": "Suppressors"
+  },
+  "Silencer": {
+    "top": "Firearms",
+    "sub": "Suppressors"
+  },
+  "SBR": {
+    "top": "Firearms",
+    "sub": "Short Barreled Rifles"
+  },
+  "SBS": {
+    "top": "Firearms",
+    "sub": "Short Barreled Shotguns"
+  },
+  "Ammunition": {
+    "top": "Ammunition",
+    "sub": "Ammunition"
+  },
+  "Ammo": {
+    "top": "Ammunition",
+    "sub": "Ammunition"
+  },
+  "Magazine": {
+    "top": "Magazines",
+    "sub": "Magazines"
+  },
+  "Magazines": {
+    "top": "Magazines",
+    "sub": "Magazines"
+  },
+  "Optics": {
+    "top": "Optics",
+    "sub": "Optics"
+  },
+  "Optic": {
+    "top": "Optics",
+    "sub": "Optics"
+  },
+  "Scope": {
+    "top": "Optics",
+    "sub": "Optics"
+  },
+  "Accessory": {
+    "top": "Gear",
+    "sub": "Accessories"
+  },
+  "Accessories": {
+    "top": "Gear",
+    "sub": "Accessories"
+  },
+  "Parts": {
+    "top": "Gun Parts",
+    "sub": "Gun Parts"
+  },
+  "Reloading": {
+    "top": "Reloading",
+    "sub": "Reloading"
+  },
+  "Outdoors": {
+    "top": "Outdoors",
+    "sub": "Outdoors"
+  },
+  "Accessory-Silencer Accessories": {
+    "top": "Gun Parts",
+    "sub": "Suppressors Accessories"
+  },
+  "Accessory-Muzzle Brakes": {
+    "top": "Gun Parts",
+    "sub": "Muzzle devices"
+  },
+  "Accessory-Flash Hiders": {
+    "top": "Gun Parts",
+    "sub": "Muzzle devices"
+  },
+  "Accessory-Magazines": {
+    "top": "Magazines",
+    "sub": "Magazines"
+  },
+  "Accessory-Scopes": {
+    "top": "Optics",
+    "sub": "Optics"
+  },
+  "Accessory-Lasers and Sights": {
+    "top": "Optics",
+    "sub": "Optics"
+  },
+  "Accessory-Lights": {
+    "top": "Gear",
+    "sub": "Accessories"
+  },
+  "Accessory-Barrels": {
+    "top": "Gun Parts",
+    "sub": "Gun Parts"
+  },
+  "Accessory-Parts": {
+    "top": "Gun Parts",
+    "sub": "Gun Parts"
+  }
+}

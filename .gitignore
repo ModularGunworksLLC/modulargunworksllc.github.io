@@ -25,5 +25,5 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Local admin tooling (legacy)
-admin/
+# Local admin tooling (legacy). Anchored so plugin admin folders are kept.
+/admin/

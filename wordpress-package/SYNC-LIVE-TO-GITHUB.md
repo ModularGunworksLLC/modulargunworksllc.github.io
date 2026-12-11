@@ -11,13 +11,13 @@ git commit -m "Sync production Lightsail theme, MGW plugins, and mu-plugins"
 git push origin main
 ```
 
-**Source paths on Bitnami (typical):**
+**Source paths on the live server:**
 
 | Production | Repo |
 |------------|------|
-| `/opt/bitnami/wordpress/wp-content/themes/modulargunworks/` | `wordpress-package/modulargunworks/` |
-| `/opt/bitnami/wordpress/wp-content/plugins/mgw-*` | `wordpress-package/plugins/mgw-*` |
-| `/opt/bitnami/wordpress/wp-content/mu-plugins/mgw-*.php` | `wordpress-package/mu-plugins/` |
+| `/var/www/html/wp-content/themes/modulargunworks/` | `wordpress-package/modulargunworks/` |
+| `/var/www/html/wp-content/plugins/mgw-*` | `wordpress-package/plugins/mgw-*` |
+| `/var/www/html/wp-content/mu-plugins/mgw-*` | `wordpress-package/mu-plugins/` |
 
 **Not synced:** WordPress core, uploads, third-party plugins, secrets.
 

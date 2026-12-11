@@ -18,6 +18,7 @@ class MGW_Normalizer {
         'sku', 'name', 'price', 'stock', 'brand', 'category_key', 'image_url', 'description', 'upc',
         'msrp', 'map', 'caliber', 'bullet_type', 'grain', 'round_count', 'capacity',
         'gauge', 'velocity', 'shot_size', 'casing', 'product_line', 'style',
+        'can_dropship', 'drop_ship_price', 'drop_ship_flag', 'ffl_required', 'sot_required',
     ];
 
     /**
@@ -89,6 +90,8 @@ class MGW_Normalizer {
                 'casing'       => ['Casing', 'Case Type', 'Case Material'],
                 'product_line' => ['Product Line', 'Series'],
                 'style'        => ['Style', 'Model Style', 'Configuration'],
+                'can_dropship' => ['Drop Ship Flag', 'Can Drop Ship'],
+                'drop_ship_price' => ['Drop Ship Price'],
             ],
         ];
     }

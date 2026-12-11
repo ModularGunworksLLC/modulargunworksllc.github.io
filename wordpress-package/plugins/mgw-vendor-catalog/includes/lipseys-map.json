@@ -1,0 +1,22 @@
+{
+  "vendor_id": "lipseys",
+  "columns": {
+    "sku": ["itemNo", "itemNumber", "ItemNo", "itemno"],
+    "name": ["description1", "description", "Description1", "model"],
+    "price": ["currentPrice", "price", "Price", "CurrentPrice"],
+    "stock": ["quantity", "Quantity"],
+    "brand": ["manufacturer", "Manufacturer"],
+    "category_key": ["type", "itemType", "Type", "ItemType"],
+    "image_url": ["image_url", "imageUrl", "imageURL", "imageName", "ImageName"],
+    "description": ["description2", "description1", "Description2"],
+    "upc": ["upc", "UPC"],
+    "msrp": ["msrp", "MSRP"],
+    "map": ["retailMap", "retailMAP", "MAP", "map"],
+    "caliber": ["caliberGauge", "caliber", "Caliber"],
+    "capacity": ["capacity", "Capacity"],
+    "can_dropship": ["canDropship", "canDropShip", "CanDropship"],
+    "ffl_required": ["fflRequired", "FFLRequired"],
+    "sot_required": ["sotRequired", "SOTRequired"]
+  },
+  "category_mapping_file": "category-mapping-lipseys.json"
+}

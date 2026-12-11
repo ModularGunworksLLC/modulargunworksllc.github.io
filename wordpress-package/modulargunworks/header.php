@@ -39,23 +39,30 @@
     <div class="header-local-strip">
       <p class="header-local-tagline"><?php esc_html_e('Licensed FFL · Transfers & local pickup · Huntsville, Alabama', 'modulargunworks'); ?></p>
       <nav class="header-local-links" aria-label="<?php esc_attr_e('Quick local links', 'modulargunworks'); ?>">
-        <a href="<?php echo esc_url(home_url('/ffl-transfers')); ?>"><?php esc_html_e('FFL transfers', 'modulargunworks'); ?></a>
+        <a href="<?php echo esc_url(home_url('/ffl-transfers')); ?>"><?php esc_html_e('FFL Transfers', 'modulargunworks'); ?></a>
         <a href="<?php echo esc_url(home_url('/services')); ?>"><?php esc_html_e('Services', 'modulargunworks'); ?></a>
         <a href="<?php echo esc_url(home_url('/contact')); ?>"><?php esc_html_e('Contact & hours', 'modulargunworks'); ?></a>
       </nav>
     </div>
   </div>
 
-  <nav class="category-nav">
+  <div class="mobile-nav-bar">
+    <button type="button" class="mobile-nav-toggle" aria-expanded="false" aria-controls="mgw-category-nav"><span class="mobile-nav-icon" aria-hidden="true">&#9776;</span> Shop Categories</button>
+  </div>
+  <nav id="mgw-category-nav" class="category-nav">
     <?php
     $shop_url = function_exists('wc_get_page_permalink') ? get_permalink(wc_get_page_id('shop')) : home_url('/shop');
-    $cat_slugs = ['ammunition', 'magazines', 'firearms', 'gun-parts', 'gear', 'optics', 'reloading', 'outdoors', 'brands'];
-    $cat_names = ['Ammunition', 'Magazines', 'Firearms', 'Gun Parts', 'Gear', 'Optics', 'Reloading', 'Outdoors', 'Brands'];
+    $cat_slugs = ['ammunition', 'magazines', 'firearms', 'suppressors', 'gun-parts', 'gear', 'optics', 'reloading', 'outdoors', 'brands'];
+    $cat_names = ['Ammunition', 'Magazines', 'Firearms', 'Suppressors', 'Gun Parts', 'Gear', 'Optics', 'Reloading', 'Outdoors', 'Brands'];
     $brands_page = get_page_by_path('brands');
+    $nfa_page = get_page_by_path('nfa');
     if (function_exists('get_term_by') && taxonomy_exists('product_cat')) {
       foreach ($cat_slugs as $i => $slug) {
         if ($slug === 'brands') {
           $url = ($brands_page ? get_permalink($brands_page) : home_url('/brands/'));
+        } elseif ($slug === 'suppressors') {
+          $term = get_term_by('slug', 'suppressors', 'product_cat');
+          $url = ($term && !is_wp_error(get_term_link($term))) ? get_term_link($term) : home_url('/product-category/firearms/suppressors/');
         } else {
           $term = get_term_by('slug', $slug, 'product_cat');
           $url = $term ? get_term_link($term) : $shop_url . '?product_cat=' . $slug;
@@ -67,6 +74,9 @@
       foreach ($cat_slugs as $i => $slug) {
         if ($slug === 'brands') {
           $url = ($brands_page ? get_permalink($brands_page) : home_url('/brands/'));
+        } elseif ($slug === 'suppressors') {
+          $term = get_term_by('slug', 'suppressors', 'product_cat');
+          $url = ($term && !is_wp_error(get_term_link($term))) ? get_term_link($term) : home_url('/product-category/firearms/suppressors/');
         } else {
           $url = $shop_url . '?product_cat=' . $slug;
         }
@@ -80,4 +90,5 @@
   <div class="promo-bar">
     ⭐ Veteran Owned • Huntsville, AL • Professional Service
   </div>
+<script>(function(){var b=document.querySelector(".mobile-nav-toggle"),n=document.getElementById("mgw-category-nav");if(!b||!n)return;b.addEventListener("click",function(){var o=n.classList.toggle("is-open");b.setAttribute("aria-expanded",o?"true":"false");});})();</script>
 </header>

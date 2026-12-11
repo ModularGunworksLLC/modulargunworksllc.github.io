@@ -1,7 +1,7 @@
 /* Modular Gunworks LLC Component Styles */
 
 /* Buttons */
-.button, button, input[type="submit"] {
+.button, input[type="submit"] {
   background: var(--color-primary);
   color: var(--color-text-light);
   border: none;
@@ -14,7 +14,7 @@
   transition: background 0.2s;
   box-shadow: 0 2px 6px rgba(0,0,0,0.04);
 }
-.button:hover, button:hover, input[type="submit"]:hover {
+.button:hover, input[type="submit"]:hover {
   background: var(--color-accent);
 }
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$HOME/modulargunworksllc.github.io}"
-WP_ROOT="${WP_ROOT:-/opt/bitnami/wordpress}"
+WP_ROOT="${WP_ROOT:-/var/www/html}"
 WP_CONTENT="$WP_ROOT/wp-content"
 
 if [[ ! -d "$WP_CONTENT/themes/modulargunworks" ]]; then
@@ -30,19 +30,39 @@ echo "==> Theme: live -> wordpress-package/modulargunworks"
 copy_tree "$WP_CONTENT/themes/modulargunworks" "$PKG/modulargunworks"
 
 echo "==> MGW plugins"
-for d in mgw-chattanooga-sync mgw-crypto-polyfill mgw-populate-filter-attributes mgw-sales-tax mgw-image-count; do
-  if [[ -d "$WP_CONTENT/plugins/$d" ]]; then
-    copy_tree "$WP_CONTENT/plugins/$d" "$PKG/plugins/$d"
+shopt -s nullglob
+live_plugins=()
+for d in "$WP_CONTENT/plugins"/mgw-*; do
+  [[ -d "$d" ]] || continue
+  name="$(basename "$d")"
+  live_plugins+=("$name")
+  copy_tree "$d" "$PKG/plugins/$name"
+done
+# Drop package plugins that are not installed on the live site.
+for dest in "$PKG/plugins"/mgw-*; do
+  [[ -d "$dest" ]] || continue
+  name="$(basename "$dest")"
+  keep=0
+  for live in "${live_plugins[@]}"; do
+    [[ "$live" == "$name" ]] && keep=1
+  done
+  if [[ "$keep" -eq 0 ]]; then
+    echo "    removing $name (not on the live site)"
+    rm -rf "$dest"
   fi
 done
 
 echo "==> MU plugins"
 mkdir -p "$PKG/mu-plugins"
-for f in "$WP_CONTENT/mu-plugins"/*.php; do
+for f in "$WP_CONTENT/mu-plugins"/mgw-*.php; do
   [[ -f "$f" ]] || continue
   base="$(basename "$f")"
   [[ "$base" == *.bak* ]] && continue
   cp -a "$f" "$PKG/mu-plugins/$base"
+done
+for d in "$WP_CONTENT/mu-plugins"/mgw-*; do
+  [[ -d "$d" ]] || continue
+  copy_tree "$d" "$PKG/mu-plugins/$(basename "$d")"
 done
 
 echo "Done. Review with: cd $REPO_DIR && git status wordpress-package/"

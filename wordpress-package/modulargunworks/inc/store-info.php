@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Theme mods for store address / map / FFL certificate URL.
  *
- * Configure under Appearance → Customize → Modular Gunworks — Local SEO.
+ * Configure under Appearance → Customize → Modular Gunworks: Local SEO.
  *
  * @return void
  */
@@ -18,7 +18,7 @@ function modulargunworks_customize_register_local( WP_Customize_Manager $wp_cust
 	$wp_customize->add_section(
 		'mgw_local_seo',
 		array(
-			'title'       => __( 'Modular Gunworks — Local SEO', 'modulargunworks' ),
+			'title'       => __( 'Modular Gunworks: Local SEO', 'modulargunworks' ),
 			'description' => __( 'Street address and map power LocalBusiness schema and contact pages. Leave street blank until you are ready to publish.', 'modulargunworks' ),
 			'priority'    => 85,
 		)
@@ -86,7 +86,7 @@ function modulargunworks_customize_register_local( WP_Customize_Manager $wp_cust
 	$wp_customize->add_section(
 		'mgw_site_extras',
 		array(
-			'title'       => __( 'Modular Gunworks — Newsletter', 'modulargunworks' ),
+			'title'       => __( 'Modular Gunworks: Newsletter', 'modulargunworks' ),
 			'description' => __( 'Paste your mailing-list form action URL (e.g. Mailchimp / Brevo embedded form action). Leave blank to disable submissions.', 'modulargunworks' ),
 			'priority'    => 86,
 		)
@@ -261,7 +261,7 @@ function modulargunworks_print_ffl_faq_schema() {
 	$faqs = array(
 		array(
 			'q' => __( 'How do I list Modular Gunworks as my receiving FFL?', 'modulargunworks' ),
-			'a' => __( 'When you checkout with an online retailer, choose an FFL transfer and enter our business name and address (shown on our Contact page and FFL transfers page). We will match the shipment to your order when it arrives.', 'modulargunworks' ),
+			'a' => __( 'Contact us first to request a transfer. We provide our FFL shipping details to you or your seller. Then check out with an FFL transfer to Modular Gunworks LLC. We match the shipment when it arrives.', 'modulargunworks' ),
 		),
 		array(
 			'q' => __( 'How long does an FFL transfer take in Huntsville?', 'modulargunworks' ),
@@ -274,6 +274,10 @@ function modulargunworks_print_ffl_faq_schema() {
 		array(
 			'q' => __( 'Can I transfer multiple firearms at once?', 'modulargunworks' ),
 			'a' => __( 'Yes. Additional firearms transferred in the same transaction receive our posted multi-gun discount on transfer fees.', 'modulargunworks' ),
+		),
+		array(
+			'q' => __( 'Can you ship a firearm to someone out of state?', 'modulargunworks' ),
+			'a' => __( 'Yes. Outbound transfer service is $30 cash when you bring the firearm in a ready-to-ship box, or $45 cash if we pack it, for the first firearm, and $10 for each additional firearm in the same package. Credit or debit cards add a 4% processing fee. Postage is billed at exact cost. Contact us first so we can verify the receiving dealer before we ship. We do not ship firearms to a home address.', 'modulargunworks' ),
 		),
 	);
 
@@ -338,17 +342,18 @@ function modulargunworks_fallback_meta_description() {
 		$page = get_queried_object();
 		$slug = ( $page && isset( $page->post_name ) ) ? (string) $page->post_name : '';
 		$map  = array(
-			'ffl-transfers'        => __( 'FFL transfers in Huntsville, AL — fees, pickup process, and how to ship online purchases to Modular Gunworks.', 'modulargunworks' ),
-			'contact'              => __( 'Contact Modular Gunworks LLC in Huntsville, Alabama — phone, email, hours, map, FFL transfers, and customer support.', 'modulargunworks' ),
+			'ffl-transfers'        => __( 'FFL transfers in Huntsville, AL: inbound pickup, and sending a firearm to someone out of state.', 'modulargunworks' ),
+			'contact'              => __( 'Contact Modular Gunworks LLC in Huntsville, Alabama: phone, email, hours, map, FFL transfers, and customer support.', 'modulargunworks' ),
 			'services'             => __( 'Gunsmithing, FFL transfer services, and counter support at Modular Gunworks in Huntsville, Alabama.', 'modulargunworks' ),
-			'gunsmithing'          => __( 'Gunsmithing services in Huntsville, AL at Modular Gunworks — cleaning, mounting, inspections, and more.', 'modulargunworks' ),
-			'about'                => __( 'About Modular Gunworks — veteran-owned gun shop & licensed FFL serving Huntsville and North Alabama.', 'modulargunworks' ),
-			'faq'                  => __( 'FAQ for Modular Gunworks — shipping, returns, FFL transfers, orders, and policies at our Huntsville FFL.', 'modulargunworks' ),
-			'terms'                => __( 'Terms of Service for Modular Gunworks LLC — eligibility, firearms shipping, pricing, and compliance.', 'modulargunworks' ),
-			'returns'              => __( 'Returns and final sale policy for Modular Gunworks — firearms, ammunition, accessories, and transfers.', 'modulargunworks' ),
-			'privacy'              => __( 'Privacy policy for Modular Gunworks LLC — data use, disclosure, and security.', 'modulargunworks' ),
-			'state-restrictions'   => __( 'State shipping restrictions for firearms and ammunition — Modular Gunworks compliance overview.', 'modulargunworks' ),
-			'firearm-transfer-guide' => __( 'How firearm FFL transfers work when you buy online — Modular Gunworks Huntsville guide.', 'modulargunworks' ),
+			'gunsmithing'          => __( 'Gunsmithing services in Huntsville, AL at Modular Gunworks: cleaning, mounting, inspections, and more.', 'modulargunworks' ),
+			'about'                => __( 'About Modular Gunworks: veteran-owned gun shop & licensed FFL serving Huntsville and North Alabama.', 'modulargunworks' ),
+			'faq'                  => __( 'FAQ for Modular Gunworks: shipping, returns, FFL transfers, orders, and policies at our Huntsville FFL.', 'modulargunworks' ),
+			'terms'                => __( 'Terms of Service for Modular Gunworks LLC: eligibility, firearms shipping, pricing, and compliance.', 'modulargunworks' ),
+			'returns'              => __( 'Returns and final sale policy for Modular Gunworks: firearms, ammunition, accessories, and transfers.', 'modulargunworks' ),
+			'privacy'              => __( 'Privacy policy for Modular Gunworks LLC: data use, disclosure, and security.', 'modulargunworks' ),
+			'state-restrictions'   => __( 'State shipping restrictions for firearms and ammunition: Modular Gunworks compliance overview.', 'modulargunworks' ),
+			'firearm-transfer-guide' => __( 'How firearm FFL transfers work when you buy online: Modular Gunworks Huntsville guide.', 'modulargunworks' ),
+			'nfa'                   => __( 'Order suppressors, SBRs, and SBSs on Modular Gunworks like other firearms. FFL transfer, Form 4473, Huntsville pickup available.', 'modulargunworks' ),
 		);
 		if ( isset( $map[ $slug ] ) ) {
 			return $map[ $slug ];
@@ -356,14 +361,14 @@ function modulargunworks_fallback_meta_description() {
 	}
 
 	if ( function_exists( 'is_shop' ) && is_shop() ) {
-		return __( 'Shop firearms, ammunition, optics, and accessories online at Modular Gunworks — veteran-owned FFL in Huntsville, Alabama.', 'modulargunworks' );
+		return __( 'Shop firearms, ammunition, optics, and accessories online at Modular Gunworks: veteran-owned FFL in Huntsville, Alabama.', 'modulargunworks' );
 	}
 
 	if ( function_exists( 'is_product_category' ) && is_product_category() ) {
 		$term = get_queried_object();
 		if ( $term && ! is_wp_error( $term ) && isset( $term->name ) ) {
 			/* translators: %s category name */
-			return sprintf( __( 'Browse %1$s at Modular Gunworks — licensed FFL & gun shop in Huntsville, Alabama.', 'modulargunworks' ), $term->name );
+			return sprintf( __( 'Browse %1$s at Modular Gunworks: licensed FFL & gun shop in Huntsville, Alabama.', 'modulargunworks' ), $term->name );
 		}
 	}
 
@@ -379,7 +384,7 @@ function modulargunworks_fallback_meta_description() {
 				$snippet = function_exists( 'mb_substr' ) ? mb_substr( $snippet, 0, 155 ) : substr( $snippet, 0, 155 );
 			}
 			/* translators: %s product title */
-			$tail = sprintf( __( 'Buy %s at Modular Gunworks — Huntsville AL FFL dealer.', 'modulargunworks' ), $product->get_name() );
+			$tail = sprintf( __( 'Buy %s at Modular Gunworks: Huntsville AL FFL dealer.', 'modulargunworks' ), $product->get_name() );
 			return $snippet !== '' ? $snippet . ' ' . $tail : $tail;
 		}
 	}
